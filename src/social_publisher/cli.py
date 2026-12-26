@@ -25,13 +25,16 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from social_publisher.audio_pipeline import VALID_AUDIO_MODES, prepare_audio_props
+from social_publisher.audio_pipeline import VALID_AUDIO_MODES, VALID_CAPTION_STYLES, prepare_audio_props
 from social_publisher.cover_stitcher import StitchCardSpec, StitchCoverConfig, parse_crop, render_stitched_cover
 from social_publisher.linter import run_lint, run_video_lint
 from social_publisher.platforms import list_platforms, resolve_platforms
 from social_publisher.platforms.base import ImagePublishTask, PlatformPublisher, VideoPublishTask
 from social_publisher.renderer import PROJECT_ROOT, render_cards_from_spec
+from social_publisher.sfx_library import list_builtin_sfx
 from social_publisher.topics import normalize_tags, parse_cli_tags
+from social_publisher.video_presets import list_video_style_presets
+from social_publisher.video_qa import generate_contact_sheet, slice_spec_for_preview
 
 VIDEO_STUDIO_DIR = PROJECT_ROOT / "video-studio"
 
@@ -110,8 +113,10 @@ def render_remotion_video(
     *,
     composition: str = "XhsDeck34",
     audio_mode_override: str = "",
+    preview_sec: float = 0.0,
+    contact_sheet: bool = False,
 ) -> dict[str, Any]:
-    """调用音频编排 + Remotion video-studio 渲染竖屏动画 MP4。"""
+    """调用音频编排 + Remotion video-studio 渲染竖屏/横屏动画 MP4（支持样片快速裁剪与 Contact Sheet 质检）。"""
     if not VIDEO_STUDIO_DIR.is_dir():
         raise FileNotFoundError(f"Remotion 工程目录不存在：{VIDEO_STUDIO_DIR}")
     npx_bin = shutil.which("npx") or shutil.which("npx.cmd")
@@ -119,7 +124,8 @@ def render_remotion_video(
         raise RuntimeError("未找到 npx，请确认已安装 Node.js")
 
     spec, resolved_spec_path = _load_spec(str(video_spec_path))
-    audio_job = prepare_audio_props(spec, resolved_spec_path, audio_mode_override=audio_mode_override)
+    sliced_spec, preview_meta = slice_spec_for_preview(spec, preview_sec)
+    audio_job = prepare_audio_props(sliced_spec, resolved_spec_path, audio_mode_override=audio_mode_override)
     try:
         output_mp4.parent.mkdir(parents=True, exist_ok=True)
         cmd = [
@@ -135,7 +141,14 @@ def render_remotion_video(
         proc = subprocess.run(cmd, cwd=str(VIDEO_STUDIO_DIR), check=False)
         if proc.returncode != 0:
             raise RuntimeError(f"Remotion 渲染失败，退出码={proc.returncode}")
-        return {
+
+        contact_sheet_path = ""
+        if contact_sheet:
+            cs_out = output_mp4.with_name(f"{output_mp4.stem}_contact_sheet.png")
+            generate_contact_sheet(output_mp4.resolve(), cs_out)
+            contact_sheet_path = str(cs_out.resolve())
+
+        result: dict[str, Any] = {
             "video": str(output_mp4.resolve()),
             "composition": composition,
             "audio_mode": audio_job.audio_mode,
@@ -143,7 +156,13 @@ def render_remotion_video(
             "bgm": audio_job.bgm_src,
             "voice_clips": len(audio_job.voice_clips),
             "image_clips": len(audio_job.image_clips),
+            "sfx_count": audio_job.sfx_count,
         }
+        if preview_meta.get("preview_applied"):
+            result["preview"] = preview_meta
+        if contact_sheet_path:
+            result["contact_sheet"] = contact_sheet_path
+        return result
     finally:
         audio_job.cleanup()
 
@@ -162,6 +181,32 @@ def _cmd_render(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_assets(_args: argparse.Namespace) -> int:
+    payload = {
+        "sfx": list_builtin_sfx(),
+        "video_style_presets": list_video_style_presets(),
+        "caption_styles": list(VALID_CAPTION_STYLES),
+        "compositions": ["XhsDeck34", "XhsDeck916", "Landscape169"],
+        "stickman_themes": ["whiteboard_sketch", "chalkboard_dark", "retro_crt"],
+        "stickman_poses": [
+            "stand",
+            "wave",
+            "think",
+            "point_right",
+            "point_up",
+            "walk",
+            "run",
+            "eureka",
+            "stressed",
+            "celebrate",
+            "desk",
+        ],
+        "stickman_accessories": ["none", "red_beanie", "glasses", "tie", "crown", "cape"],
+    }
+    print(json.dumps(payload, ensure_ascii=False, indent=2))
+    return 0
+
+
 def _cmd_render_video(args: argparse.Namespace) -> int:
     spec_path = Path(args.spec).resolve()
     if not spec_path.is_file():
@@ -172,6 +217,8 @@ def _cmd_render_video(args: argparse.Namespace) -> int:
         out_mp4,
         composition=args.composition,
         audio_mode_override=args.audio_mode,
+        preview_sec=float(args.preview_sec or 0.0),
+        contact_sheet=bool(args.contact_sheet),
     )
     print(json.dumps({"ok": True, **info}, ensure_ascii=False, indent=2))
     return 0
@@ -253,13 +300,16 @@ def _run_video_for_platform(
         raw_v = Path(str(vid_cfg["path"]))
         video_path = raw_v if raw_v.is_absolute() else (spec_path.parent / raw_v).resolve()
     else:
-        video_path = out_dir / f"{spec_path.stem}-{pub.spec.name}-{composition}.mp4"
+        suffix = f"-preview{int(args.preview_sec)}s" if float(args.preview_sec or 0.0) > 0 else ""
+        video_path = out_dir / f"{spec_path.stem}-{pub.spec.name}-{composition}{suffix}.mp4"
         if not args.no_render:
             render_info = render_remotion_video(
                 spec_path,
                 video_path,
                 composition=composition,
                 audio_mode_override=audio_mode,
+                preview_sec=float(args.preview_sec or 0.0),
+                contact_sheet=bool(args.contact_sheet),
             )
 
     cover_raw = ov.get("cover") or (vid_cfg.get("cover") if isinstance(vid_cfg, dict) else "")
@@ -390,8 +440,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="social-publisher：多平台全媒体声明式创作与持久化发布 CLI")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    # 0) 查看已注册平台
+    # 0) 查看已注册平台与内置视频资产
     sub.add_parser("platforms", help="列出所有已注册内容平台及其规格与独立 Profile 路径")
+    sub.add_parser("assets", help="列出内置程序化 SFX 音效、AI 视频风格预设、字幕风格与火柴人姿态")
 
     # 1) 一键流水线：run
     p_run = sub.add_parser("run", help="读取 spec.json 一键完成：渲染 → 多平台预检 → 预览/存草稿/发布")
@@ -401,6 +452,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--out-dir", default="", help="输出目录")
     p_run.add_argument("--no-render", action="store_true", help="跳过重新渲染，复用已有产物")
     p_run.add_argument("--audio-mode", choices=("", *VALID_AUDIO_MODES), default="", help="视频音频模式覆盖：silent/bgm/voiceover/full")
+    p_run.add_argument("--preview-sec", type=float, default=0.0, help="可选：仅渲染前 N 秒样片（如 20）用于快速审核")
+    p_run.add_argument("--contact-sheet", action="store_true", help="渲染完成后自动输出关键帧 Contact Sheet 质检拼图")
     p_run.add_argument("--profile-dir", default="", help="可选：覆盖平台默认持久化 Chrome 目录")
     p_run.add_argument("--cdp-url", default="")
     p_run.add_argument("--login-timeout", type=int, default=180)
@@ -412,12 +465,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_ren.add_argument("spec")
     p_ren.add_argument("--out-dir", default="")
 
-    # 3) 渲染 Remotion 类 PPT 动画短视频
-    p_rv = sub.add_parser("render-video", help="调用 Remotion 渲染竖屏类 PPT 动画 MP4")
+    # 3) 渲染 Remotion 类 PPT / 火柴人动画短视频
+    p_rv = sub.add_parser("render-video", help="调用 Remotion 渲染竖屏/横屏动画 MP4（支持样片与抽帧质检）")
     p_rv.add_argument("spec")
     p_rv.add_argument("--out", default="")
-    p_rv.add_argument("--composition", choices=("XhsDeck34", "XhsDeck916"), default="XhsDeck34")
+    p_rv.add_argument("--composition", choices=("XhsDeck34", "XhsDeck916", "Landscape169"), default="XhsDeck34")
     p_rv.add_argument("--audio-mode", choices=("", *VALID_AUDIO_MODES), default="")
+    p_rv.add_argument("--preview-sec", type=float, default=0.0, help="可选：仅渲染前 N 秒样片（如 20）")
+    p_rv.add_argument("--contact-sheet", action="store_true", help="渲染完成后自动生成 Contact Sheet 质检拼图")
 
     # 4) 多平台离线预检
     p_lint = sub.add_parser("lint", help="按目标平台口径离线校验标题/正文长度、素材与防限流词")
@@ -498,6 +553,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.cmd == "platforms":
         return _cmd_platforms(args)
+    if args.cmd == "assets":
+        return _cmd_assets(args)
     if args.cmd == "run":
         return _cmd_run(args)
     if args.cmd == "render":

@@ -22,7 +22,7 @@ AI 只需检索核验事实并产出 1 份 `spec.json`，交给 `social-pub run 
 - `title`：必填，≤ 20 字（小红书口径）；抖音可在 `platforms.douyin.title` 覆盖（≤ 30 字）。
 - `content` 或 `content_file`：二选一必填，含标签总长 ≤ 1000 UTF-16（小红书推荐 ≤ 920，抖音推荐 ≤ 800）。
 - `tags`（推荐必填）：内容相关热门话题词数组（可不带 `#`），支持在 `platforms.<name>.tags` 按平台定制（**小红书建议 4–8 个，抖音建议 3–5 个高热垂类词**）。发布器会自动剥离正文末尾重复 `#话题` 并逐个键入 `#` 触发平台官方联想弹窗，按「相关性 + 播放/浏览热度」自动点选官方热门蓝标话题。
-- `theme`：可选，支持 `editorial_light`（默认浅灰蓝网格）、`warm_paper`（米白暖杂志）、`mint_tech`（清新青绿科技）、`cyber_tech`（暗黑赛博科技风）。
+- `theme`：可选，支持 `editorial_light`（默认浅灰蓝网格）、`warm_paper`（米白暖杂志）、`mint_tech`（清新青绿科技）、`cyber_tech`（暗黑赛博科技风）、`glass_aurora`（浅色极光玻璃风）。
 - `cards`：有序页面数组（1~18 页），自动生成 `01 / NN` 页码。也支持 `images` 字段直接引用现成图片列表。
 
 ---
@@ -247,13 +247,13 @@ AI 只需检索核验事实并产出 1 份 `spec.json`，交给 `social-pub run 
 
 ---
 
-## 视频模式规范（`mode: "video"`，Remotion 竖屏类 PPT / 插画绘本 / MG 科普动画 MP4）
+## 视频模式规范（`mode: "video"`，Remotion 竖屏类 PPT / 插画绘本 / MG 科普动画 / 2.5D 分层动态漫 MP4）
 
 当 `spec.json` 顶层包含 `"mode": "video"` 时，`social-pub run` 会自动调用项目根目录下的 `video-studio/` 渲染 1080P 30FPS MP4，并按 `--platform` 上传到小红书或抖音视频通道。
 
 - **画幅（`video.composition`）**：`XhsDeck34`（1080×1440 竖版 3:4，小红书默认）或 `XhsDeck916`（1080×1920 全屏 9:16，抖音默认）。
-- **主题（顶层 `theme`）**：支持 `editorial_light`（默认浅灰蓝网格）、`warm_paper`（米白暖杂志）、`mint_tech`（清新青绿科技）、`storybook_dark`（暗调电影绘本）、`cyber_tech`（暗黑赛博科技风）。
-- **场景转场（`slide.transition`）**：支持 `fade`（默认淡入淡出）、`slide_up`（上滑切入）、`zoom`（缩放切入）。
+- **主题（顶层 `theme`）**：支持 `editorial_light`（默认浅灰蓝网格）、`warm_paper`（米白暖杂志）、`mint_tech`（清新青绿科技）、`storybook_dark`（暗调电影绘本）、`cyber_tech`（暗黑赛博科技风）、`manga_ink`（高对比漫画墨线风）、`glass_aurora`（浅色极光玻璃风）。
+- **场景转场（`slide.transition`）**：支持 `fade`（淡入淡出）、`slide_up`（上滑切入）、`zoom`（缩放切入）、`slash`（漫画斜切扫屏）、`impact`（高燃冲击砸入+震屏）、`wipe_left`（漫画横向翻页）。
 - **内置 19 种扁平矢量图标（`icon` 字段，纯 SVG 离线渲染）**：`brain`、`robot`、`code`、`spark`、`bolt`、`chart`、`cloud`、`shield`、`book`、`rocket`、`layers`、`search`、`check`、`cross`、`warning`、`target`、`gear`、`user`、`message`。
 
 ### 基础类 PPT 数据分镜（`cover` / `bullets` / `bars` / `outro`）
@@ -388,4 +388,147 @@ AI 只需检索核验事实并产出 1 份 `spec.json`，交给 `social-pub run 
 ```
 
 完整综合示例见 `examples/illustration-mg-video.spec.json`。
+
+### 方案 3：2.5D 分层动态漫分镜（`comic_stage` / `comic_panels`）
+
+适合制作“有声漫 / 漫剧 / 二次元科普动态漫”，支持三层 2.5D 视差、多格漫画聚焦推进、热血视觉特效、定时拟声词与漫画对白气泡：
+
+- **通用漫画视觉特效（`effects` 数组）**：`speed_lines`（放射集中线）、`action_lines`（冲刺横线）、`shake`（阻尼震屏，支持 `impactAtSec` / `shakeIntensity`）、`flash`（闪白冲击帧）、`vignette`（戏剧暗角）、`halftone`（半调网点）、`sparks`（上升火星）、`petals`（樱花瓣）、`rain`（斜雨丝）、`snow`（飘雪）、`cyber`（赛博光粒）。
+- **纯净全屏漫剧模式（`cleanStage: true`）**：隐藏默认顶部进度条与底部品牌栏，仅保留纯正漫画画面与口播字幕。
+
+1. **`comic_stage` — 2.5D 三层视差动态漫单镜**（远景 `bgImage` 0.42x 慢移 + 中景透明立绘 `charImage` 独立入场/微动效 + 前景透明素材 `fgImage` -1.45x 反向高速视差）：
+   - `charEnter`：`pop` / `slide_left` / `slide_right` / `slide_up` / `drop` / `zoom_burst` / `none`
+   - `charIdle`：`breathe`（呼吸）/ `float`（漂浮）/ `tremble`（紧张抖动）/ `bounce`（轻跳）/ `none`
+   - `sfx`：拟声词数组，支持 `style`（`impact` / `slash` / `tremble` / `neon`）与 `delaySec` 定时弹出
+   - `bubbles`：对白气泡数组，支持 `style`（`speech` / `shout` / `thought` / `narration` / `whisper`）、`tail` 与 `delaySec`
+
+```json
+{
+  "kind": "comic_stage",
+  "tag": "EP.01 · 动态漫",
+  "title": "一个人，就是一支漫剧团队",
+  "accent": "#EF4444",
+  "transition": "impact",
+  "cleanStage": true,
+  "bgImage": "assets/comic/bg-cyber-city.svg",
+  "charImage": "assets/comic/char-coder-hero.svg",
+  "fgImage": "assets/comic/fg-energy-sparks.svg",
+  "charAlign": "center",
+  "charEnter": "zoom_burst",
+  "charIdle": "breathe",
+  "motion": "ken_burns",
+  "parallaxStrength": 1.25,
+  "effects": ["speed_lines", "shake", "flash", "sparks", "vignette"],
+  "sfx": [{ "text": "觉醒!!", "x": 78, "y": 19, "style": "impact", "delaySec": 0.22 }],
+  "bubbles": [{ "speaker": "主角", "text": "开启 2.5D 漫剧模式！", "style": "shout", "x": 50, "y": 31, "delaySec": 0.55 }],
+  "narration": "口播解说词（自动对齐时长）"
+}
+```
+
+2. **`comic_panels` — 多格漫画聚焦推进**（按 `weight` 权重依次点亮放大各格并触发格内运镜、拟声词与气泡）：
+   - `panelLayout`：`vertical_2`（上下双格）、`vertical_3`（三行条漫）、`grid_2x2`（四格漫）、`hero_plus_2`（上 1 大格 + 下 2 小格）、`diagonal_2`（斜切对决双格）。
+
+```json
+{
+  "kind": "comic_panels",
+  "tag": "VS 对决分格",
+  "title": "斜切双格 · 节奏瞬间拉满",
+  "transition": "slash",
+  "panelLayout": "diagonal_2",
+  "panels": [
+    { "image": "assets/desk-ai-collab.jpg", "speaker": "传统剪辑", "caption": "手调关键帧到凌晨！", "sfx": "卡顿!", "motion": "pan_left", "weight": 1 },
+    { "image": "assets/comic/bg-cyber-city.svg", "speaker": "漫剧引擎", "caption": "一键输出高燃成片！", "bubbleStyle": "shout", "sfx": "唰——", "motion": "shake", "effect": "speed_lines", "weight": 1.2 }
+  ]
+}
+```
+
+完整 2.5D 动态漫综合示例见 `examples/comic-25d-demo.spec.json`。
+
+### 路线 B：2D 角色部件动画与自动对口型剧场（`kind: "puppet_stage"`）
+
+本地零 API 费用、人物跨镜 100% 一致的 2D 科普动画与情景剧分镜，支持 30fps 真实人声响度包络驱动对口型、自动自然眨眼、多角色分音色 TTS 自动拼接与情绪/动作状态机：
+
+- **舞台版式（`stageLayout`）**：`presenter`（顶部科普信息黑板 + 底部角色主讲联动高亮要点）、`dialogue`（双人同台飙戏对话剧场）、`stage_full`（全屏角色演绎）。
+- **内置 4 套矢量舞台背景（`stageBackdrop`）**：`studio_warm`、`classroom`、`cyber_lab`、`night_cafe`（也可直接用 `bgImage` 自定义背景图）。
+- **内置 4 套矢量分层角色（`actors[].preset`）**：`coder_boy`（赛博少年）、`anime_girl`（二次元少女）、`chibi_bot`（声波 LED 机器人）、`mentor_cat`（西装黑猫导师）；也可在 `actors[].customParts` 中传入 `bodyImage` / `mouthClosedImage` / `mouthOpenImage` / `eyesClosedImage` 使用自有透明部件立绘。
+- **7 情绪 & 7 动作状态机**：
+  - `expression`：`neutral` / `happy` / `surprised` / `angry` / `thinking` / `cool` / `sweat`
+  - `action`：`idle` / `talk` / `wave` / `point` / `cheer` / `think` / `shock`
+- **多角色分音色对话节拍（`beats`）**：每句可指定 `actorId`、`text`、`expression`、`action`、`bubbleStyle`、`sfx`、`boardHighlight`；Python 管线会按 `actors[].voice` 并发合成各句独立音色并无缝拼接为整镜音轨，自动回填每句精确 `startSec`/`endSec` 及 30fps `audioEnvelope`。
+
+```json
+{
+  "kind": "puppet_stage",
+  "stageLayout": "dialogue",
+  "stageBackdrop": "cyber_lab",
+  "tag": "EP.01 · 双人情景剧",
+  "actors": [
+    { "id": "boy", "name": "阿码", "preset": "coder_boy", "voice": "zh-CN-YunxiNeural", "slot": "left" },
+    { "id": "girl", "name": "小漫", "preset": "anime_girl", "voice": "zh-CN-XiaoxiaoNeural", "slot": "right" }
+  ],
+  "beats": [
+    { "actorId": "boy", "text": "做2D科普动画光对口型就要熬一晚！", "expression": "surprised", "action": "shock", "bubbleStyle": "shout", "sfx": "崩溃!" },
+    { "actorId": "girl", "text": "写脚本就能自动眨眼和真实音频对口型啦！", "expression": "happy", "action": "wave", "sfx": "叮咚!" }
+  ]
+}
+```
+
+完整 2D 角色动画综合示例见 `examples/puppet-anime-demo.spec.json`。
+
+### 路线 A：AI 动漫 / 番剧视频片段合成（`kind: "video_clip"`）
+
+基于 Remotion `<OffthreadVideo>` 拼接本地或云端 AI 生成的连续动漫视频片段（支持可灵 / 即梦 / Sora / Runway / Veo / 本地 ComfyUI 导出的 MP4/MOV/WEBM），并可选通过 `videoGen` 自动调用模型生成与本地缓存：
+
+- **3 种版式（`clipLayout`）**：
+  - `full`（默认）：全幅沉浸竖屏播放，支持无缝叠加漫画 `effects`、拟声词 `sfx`、对白气泡 `bubbles` 与中文口播字幕。
+  - `letterbox`：16:9 电影宽银幕信箱模式（横屏 AI 动漫片段零裁切上竖屏，上下黑边放番剧标题、金句与字幕）。
+  - `split`：上视频视窗 + 下标题/金句/要点逐条弹入解说卡。
+- **剪辑级参数**：`clipStartSec` / `clipEndSec`（精准裁切）、`playbackRate`（0.25~4.0 变速）、`loop`（默认 `true`，短片段自动无缝循环对齐较长口播）、`clipAudio`（`mute` / `keep` / `duck`）与 `clipVolume`；单镜还支持 `clips: [{ video, startSec, endSec, playbackRate }]` 首尾串联多个短镜头。
+- **可选自动生成后端（`videoGen`）**：未手填本地 `video` 时，可声明 `videoGen`（带本地哈希缓存防重复计费）：
+  - `provider: "gemini"`：调用官方 `google-genai` SDK（默认最新 **`gemini-omni-1.2-flash`** Interactions API，支持 3~15 秒、`360p`/`720p`/`1080p`/`4k`、`9:16`/`16:9` 与首帧参考图；若填 `veo-3.1-generate-001` 等 `veo-*` 模型自动切至 `models.generate_videos`；读取 `GEMINI_API_KEY`）
+  - `provider: "openai_compat"`：调用自定义 HTTP JSON 网关（配置 `baseUrl` 与 `apiKeyEnv`）
+  - `provider: "command"`：调用任意本地脚本/ComfyUI 命令模板（支持 `{prompt}` `{image}` `{output}` `{duration}` `{aspect_ratio}` 占位符）
+  - `stylePreset`（可选）：内置 8 套 Character DNA 角色防漂移预设（`stickman_bw_dark` / `stickman_bw_light` / `modern_beanie_tech` / `modern_beanie_story` / `cozy_story` / `historical_cartoon` / `rubber_hose` / `paper_stop_motion`），自动注入开场画风锁、角色一致锚点与负向约束；亦可通过 `characterLock` 覆盖自定义角色 DNA。
+
+```json
+{
+  "kind": "video_clip",
+  "clipLayout": "letterbox",
+  "tag": "CUT 01 · 16:9 番剧",
+  "title": "横屏 AI 番剧零裁切上竖屏",
+  "video": "assets/clips/anime-mecha-wide.mp4",
+  "playbackRate": 0.9,
+  "loop": true,
+  "clipAudio": "mute",
+  "effects": ["flash"],
+  "sfx": [{ "text": "超燃!", "x": 84, "y": 24, "style": "neon" }],
+  "narration": "直接切换宽银幕信箱版式，完整保留构图细节，电影感瞬间拉满！"
+}
+```
+
+完整 AI 视频片段合成与三大动画路线混排示例见 `examples/ai-clip-anime-demo.spec.json`。
+
+### 方案 B：火柴人与白板一笔画科普（`kind: "stickman_sketch"`）+ 词级字幕 + SFX 音效 + 样片质检
+
+专为无脸科普、财经解说、方法论拆解与效率干货设计，**零外部图片/视频模型费用**，完全本地声明式渲染，天然自适应 `XhsDeck34` (3:4)、`XhsDeck916` (9:16) 与 `Landscape169` (16:9)：
+
+- **3 套专属主题（`theme`）**：`whiteboard_sketch`（纯白手绘白板）、`chalkboard_dark`（黑板白线火柴人）、`retro_crt`（复古 CRT 电视扫描线荧光屏）。
+- **分镜字段（`kind: "stickman_sketch"`）**：
+  - `sketchStyle`：`whiteboard` / `minimal_dark` / `retro_crt`
+  - `sketchLayout`：`split`（白板一笔画步骤 + 火柴人互动）/ `stage`（火柴人居中大特写 + 对话气泡）/ `compare`（左右手绘对比白板）
+  - `stickmanPose`：`stand` / `wave` / `think` / `point_right` / `point_up` / `walk` / `run` / `eureka` / `stressed` / `celebrate` / `desk`
+  - `stickmanExpression`：`neutral` / `happy` / `surprised` / `think` / `stressed`
+  - `stickmanAccessory`：`none` / `red_beanie` / `glasses` / `tie` / `crown` / `cape`（固定频道 IP 形象）
+  - `sketchSteps`：`[{ label, detail?, icon?, highlight?, atRatio?, color? }]`（随进度逐条 SVG 路径生长并带马克笔光标）
+- **词级动态字幕（`audio.captionStyle`）**：
+  - `karaoke`（默认，语义分句 + 逐词高亮）、`word_flash`（高冲击逐词弹跳大字）、`handwritten`（极简轻底手绘单行字幕，白板/黑板主题默认启用）、`classic`（传统整段字幕条）。
+- **零版权程序化 SFX 音效（内置 12 种）**：
+  - 可用名称：`pop` / `tap` / `chime` / `whoosh` / `paper` / `sketch` / `ding` / `impact` / `boing` / `buzz` / `tick` / `success`（亦支持自定义本地 `.wav/.mp3` 路径与中文拟声词别名）。
+  - 支持在分镜配置 `sound`、`sfxCues: [{ sound, atSec, volume }]`、`beats[].sound`，或在 `audio` 中开启 `"autoSfx": true` 按转场/分镜自动补全克制音效。
+- **20s 样片预演与 Contact Sheet 质检**：
+  - `social-pub render-video examples/stickman-whiteboard-demo.spec.json --preview-sec 20 --contact-sheet`
+  - `social-pub assets` 可随时列出全部内置 SFX、AI 视频风格预设、字幕风格与火柴人姿态。
+
+完整火柴人白板一笔画综合示例见 `examples/stickman-whiteboard-demo.spec.json`。
+
 

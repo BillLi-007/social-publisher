@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1440" width="1080" height="1440">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#050816"/>
+      <stop offset="48%" stop-color="#0F172A"/>
+      <stop offset="82%" stop-color="#1E1B4B"/>
+      <stop offset="100%" stop-color="#311042"/>
+    </linearGradient>
+    <radialGradient id="moonGlow" cx="50%" cy="28%" r="42%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.45"/>
+      <stop offset="55%" stop-color="#6366F1" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#050816" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="beamCyan" x1="0" y1="1" x2="0.4" y2="0">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="beamPink" x1="1" y1="1" x2="0.4" y2="0">
+      <stop offset="0%" stop-color="#F43F5E" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#F43F5E" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="gridFloor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 夜空渐变与高能光晕 -->
+  <rect width="1080" height="1440" fill="url(#sky)"/>
+  <rect width="1080" height="1440" fill="url(#moonGlow)"/>
+
+  <!-- 巨型赛博圆环与满月剪影 -->
+  <circle cx="540" cy="400" r="210" fill="none" stroke="#38BDF8" stroke-width="3" stroke-opacity="0.35" stroke-dasharray="18 12"/>
+  <circle cx="540" cy="400" r="158" fill="#0EA5E9" fill-opacity="0.10" stroke="#A855F7" stroke-width="2" stroke-opacity="0.4"/>
+  <circle cx="540" cy="400" r="110" fill="#E0F2FE" fill-opacity="0.12"/>
+
+  <!-- 探照灯光束 -->
+  <polygon points="180,1040 420,180 560,180 280,1040" fill="url(#beamCyan)"/>
+  <polygon points="900,1040 540,220 680,220 980,1040" fill="url(#beamPink)"/>
+
+  <!-- 远景摩天楼群 -->
+  <g fill="#0B1120" stroke="#1E293B" stroke-width="2">
+    <rect x="-20" y="540" width="150" height="620"/>
+    <rect x="110" y="420" width="130" height="740"/>
+    <rect x="230" y="590" width="145" height="570"/>
+    <rect x="385" y="490" width="120" height="670"/>
+    <rect x="575" y="460" width="140" height="700"/>
+    <rect x="705" y="560" width="135" height="600"/>
+    <rect x="820" y="380" width="150" height="780"/>
+    <rect x="955" y="510" width="145" height="650"/>
+  </g>
+
+  <!-- 楼宇霓虹灯窗与屋顶信号灯 -->
+  <g>
+    <rect x="145" y="465" width="60" height="10" fill="#38BDF8" opacity="0.85"/>
+    <rect x="145" y="495" width="60" height="10" fill="#38BDF8" opacity="0.5"/>
+    <rect x="145" y="525" width="60" height="10" fill="#F43F5E" opacity="0.75"/>
+    <rect x="855" y="430" width="76" height="12" fill="#F43F5E" opacity="0.85"/>
+    <rect x="855" y="462" width="76" height="12" fill="#FACC15" opacity="0.75"/>
+    <rect x="855" y="494" width="76" height="12" fill="#38BDF8" opacity="0.75"/>
+    <rect x="610" y="510" width="68" height="8" fill="#A855F7" opacity="0.85"/>
+    <rect x="610" y="540" width="68" height="8" fill="#38BDF8" opacity="0.7"/>
+    <line x1="175" y1="420" x2="175" y2="345" stroke="#38BDF8" stroke-width="4"/>
+    <circle cx="175" cy="342" r="7" fill="#F43F5E"/>
+    <line x1="895" y1="380" x2="895" y2="295" stroke="#F43F5E" stroke-width="4"/>
+    <circle cx="895" cy="292" r="7" fill="#38BDF8"/>
+  </g>
+
+  <!-- 中景天台与霓虹地平线 -->
+  <rect x="0" y="1010" width="1080" height="430" fill="url(#gridFloor)"/>
+  <line x1="0" y1="1010" x2="1080" y2="1010" stroke="#38BDF8" stroke-width="5"/>
+  <g stroke="#38BDF8" stroke-opacity="0.24" stroke-width="2">
+    <line x1="540" y1="1010" x2="-120" y2="1440"/>
+    <line x1="540" y1="1010" x2="160" y2="1440"/>
+    <line x1="540" y1="1010" x2="400" y2="1440"/>
+    <line x1="540" y1="1010" x2="680" y2="1440"/>
+    <line x1="540" y1="1010" x2="920" y2="1440"/>
+    <line x1="540" y1="1010" x2="1200" y2="1440"/>
+    <line x1="0" y1="1080" x2="1080" y2="1080"/>
+    <line x1="0" y1="1170" x2="1080" y2="1170"/>
+    <line x1="0" y1="1285" x2="1080" y2="1285"/>
+  </g>
+</svg>

@@ -1,0 +1,193 @@
+{
+  "mode": "video",
+  "theme": "cyber_tech",
+  "title": "写JSON做2D动画！角色自动对口型",
+  "tags": [
+    "2D动画",
+    "AI动画",
+    "虚拟主播",
+    "效率工具",
+    "Remotion"
+  ],
+  "content": "零画画门槛、本地零API费用！写一份声明式 spec.json，就能让 2D 卡通角色同台飙戏，自动眨眼、分角色男女声配音、30fps 真实人声包络驱动精准对口型！\n\n本条实测视频展示 3 大核心玩法：\n1. 双人卡通情景剧（男女双音色自动拼接，谁说话谁高亮对口型、切表情动作）\n2. 虚拟主播知识黑板模式（黑猫导师边讲边指重点，白板要点自动联动高亮）\n3. 全屏角色剧场 + 声波机器人（支持自定义透明部件贴图与动态漫特效混排）",
+  "brand": "2D PUPPET ANIMATION ENGINE",
+  "video": {
+    "composition": "XhsDeck34"
+  },
+  "audio": {
+    "mode": "full",
+    "voice": "zh-CN-XiaoxiaoNeural",
+    "rate": "+10%",
+    "bgm": "lofi-chill.mp3",
+    "bgmVolume": 0.24,
+    "bgmDuckVolume": 0.10,
+    "showCaptions": true
+  },
+  "platforms": {
+    "douyin": {
+      "title": "零画画基础做2D科普动画！多角色分音色自动对口型实测",
+      "tags": [
+        "2D动画",
+        "科普动画",
+        "AI工具",
+        "虚拟形象"
+      ],
+      "composition": "XhsDeck916"
+    }
+  },
+  "slides": [
+    {
+      "kind": "puppet_stage",
+      "stageLayout": "dialogue",
+      "stageBackdrop": "cyber_lab",
+      "tag": "EP.01 · 双人情景剧",
+      "title": "2D 角色自动飙戏",
+      "accent": "#38BDF8",
+      "transition": "impact",
+      "cleanStage": true,
+      "effects": [
+        "cyber"
+      ],
+      "actors": [
+        {
+          "id": "boy",
+          "name": "阿码",
+          "preset": "coder_boy",
+          "voice": "zh-CN-YunxiNeural",
+          "rate": "+12%",
+          "primaryColor": "#2563EB",
+          "accentColor": "#38BDF8",
+          "slot": "left"
+        },
+        {
+          "id": "girl",
+          "name": "小漫",
+          "preset": "anime_girl",
+          "voice": "zh-CN-XiaoxiaoNeural",
+          "rate": "+10%",
+          "primaryColor": "#EC4899",
+          "accentColor": "#FACC15",
+          "slot": "right"
+        }
+      ],
+      "beats": [
+        {
+          "actorId": "boy",
+          "text": "救命啊！做一条2D科普动画，光对口型和切表情就得熬一整晚！",
+          "expression": "surprised",
+          "action": "shock",
+          "bubbleStyle": "shout",
+          "sfx": "崩溃!"
+        },
+        {
+          "actorId": "girl",
+          "text": "醒醒啦！现在直接写台词脚本，人物会自动眨眼、切动作，还能按真实声音精准对口型！",
+          "expression": "happy",
+          "action": "wave",
+          "bubbleStyle": "speech",
+          "sfx": "叮咚!"
+        },
+        {
+          "actorId": "boy",
+          "text": "哇，连男女双音色都能自动剪辑对齐？那我也能日更番剧了！",
+          "expression": "cool",
+          "action": "cheer",
+          "bubbleStyle": "shout"
+        }
+      ]
+    },
+    {
+      "kind": "puppet_stage",
+      "stageLayout": "presenter",
+      "stageBackdrop": "classroom",
+      "tag": "EP.02 · 黑板科普",
+      "title": "30 秒看懂底层原理",
+      "accent": "#EA580C",
+      "transition": "wipe_left",
+      "cleanStage": true,
+      "board": {
+        "badge": "核心机制",
+        "title": "为什么人物 100% 一致还零费用？",
+        "metric": "30fps",
+        "metricLabel": "实时口型同步",
+        "points": [
+          "内置 4 套矢量分层骨骼角色，跨镜绝不崩脸",
+          "Python 提取每帧真实音频响度包络驱动 4 档嘴型",
+          "支持 7 种情绪表情、7 种全身动作与自定义贴图"
+        ]
+      },
+      "actors": [
+        {
+          "id": "cat",
+          "name": "黑猫导师",
+          "preset": "mentor_cat",
+          "voice": "zh-CN-YunjianNeural",
+          "rate": "+10%",
+          "primaryColor": "#1E293B",
+          "accentColor": "#EF4444",
+          "slot": "left"
+        }
+      ],
+      "beats": [
+        {
+          "actorId": "cat",
+          "text": "听好了！第一，角色由矢量部件分层驱动，演一百集都不会崩脸。",
+          "expression": "cool",
+          "action": "point",
+          "boardHighlight": 0
+        },
+        {
+          "actorId": "cat",
+          "text": "第二，语音合成后会自动分析每一帧音量，说话大张嘴、停顿立刻闭嘴！",
+          "expression": "happy",
+          "action": "talk",
+          "boardHighlight": 1,
+          "sfx": "丝滑!"
+        },
+        {
+          "actorId": "cat",
+          "text": "第三，还能换上你自己画的透明部件图，轻松打造专属虚拟形象。",
+          "expression": "thinking",
+          "action": "think",
+          "boardHighlight": 2
+        }
+      ]
+    },
+    {
+      "kind": "puppet_stage",
+      "stageLayout": "stage_full",
+      "stageBackdrop": "night_cafe",
+      "tag": "FIN · 立即开拍",
+      "title": "2D 动画 × 2.5D 动态漫自由混排",
+      "accent": "#A855F7",
+      "transition": "slash",
+      "cleanStage": true,
+      "effects": [
+        "sparks",
+        "vignette"
+      ],
+      "actors": [
+        {
+          "id": "bot",
+          "name": "小核 Bot",
+          "preset": "chibi_bot",
+          "voice": "zh-CN-XiaoyiNeural",
+          "rate": "+12%",
+          "primaryColor": "#0EA5E9",
+          "accentColor": "#38BDF8",
+          "scale": 1.08
+        }
+      ],
+      "beats": [
+        {
+          "actorId": "bot",
+          "text": "无论是双人沙雕剧、科普黑板，还是 2.5D 热血动态漫，现在都能在同一个工程里自由混排！点赞收藏马上试试吧！",
+          "expression": "happy",
+          "action": "cheer",
+          "bubbleStyle": "speech",
+          "sfx": "开拍!"
+        }
+      ]
+    }
+  ]
+}

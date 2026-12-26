@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1440" width="1080" height="1440">
+  <!-- 纯透明底前景飞溅电弧与悬浮代码碎片（用于反向高速 2.5D 视差） -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="40,340 125,385 95,435 190,485" stroke="#38BDF8" stroke-width="7" opacity="0.85"/>
+    <polyline points="920,250 1010,310 965,365 1050,410" stroke="#F43F5E" stroke-width="8" opacity="0.88"/>
+    <polyline points="60,960 155,910 135,980 230,930" stroke="#FACC15" stroke-width="7" opacity="0.85"/>
+    <polyline points="870,980 960,925 940,1010 1040,955" stroke="#38BDF8" stroke-width="7" opacity="0.8"/>
+  </g>
+
+  <!-- 悬浮菱形光片与能量三角 -->
+  <g>
+    <polygon points="115,215 150,245 115,275 80,245" fill="#38BDF8" fill-opacity="0.72" stroke="#09090B" stroke-width="4"/>
+    <polygon points="965,540 1005,575 965,610 925,575" fill="#FACC15" fill-opacity="0.82" stroke="#09090B" stroke-width="4"/>
+    <polygon points="88,740 132,765 102,808" fill="#F43F5E" fill-opacity="0.85" stroke="#09090B" stroke-width="4"/>
+    <polygon points="940,815 995,845 955,895" fill="#A855F7" fill-opacity="0.82" stroke="#09090B" stroke-width="4"/>
+    <polygon points="150,1180 205,1215 162,1260" fill="#38BDF8" fill-opacity="0.78" stroke="#09090B" stroke-width="4"/>
+    <polygon points="910,1140 975,1175 935,1235" fill="#F43F5E" fill-opacity="0.78" stroke="#09090B" stroke-width="4"/>
+  </g>
+
+  <!-- 前景散落火星亮斑 -->
+  <g>
+    <circle cx="170" cy="310" r="9" fill="#FEF08A"/>
+    <circle cx="910" cy="440" r="11" fill="#38BDF8"/>
+    <circle cx="120" cy="610" r="7" fill="#FB923C"/>
+    <circle cx="975" cy="705" r="8" fill="#FEF08A"/>
+    <circle cx="235" cy="1090" r="10" fill="#F43F5E"/>
+    <circle cx="850" cy="1245" r="9" fill="#38BDF8"/>
+  </g>
+</svg>

@@ -1,0 +1,139 @@
+{
+  "mode": "video",
+  "title": "3步搞定无脸科普动画！零费用日更秘诀",
+  "content": "不想露脸也能持续做高质量科普动画？\n\n用声明式火柴人白板引擎，只需一份文案，自动产出：\n1. 白板一笔画路径生长图解 + 10种动作火柴人\n2. Edge-TTS 词级时间轴同步 + 逐词高亮字幕\n3. 12种零版权动作音效自动点位混音\n4. 20秒样片快审 + Contact Sheet 抽帧质检\n\n收藏这篇模板，小红书 3:4、抖音 9:16、横屏 16:9 一稿直出！",
+  "tags": ["效率工具", "自媒体干货", "AI动画", "知识科普", "短视频制作"],
+  "brand": "WHITEBOARD STUDIO",
+  "theme": "whiteboard_sketch",
+  "video": {
+    "composition": "XhsDeck34"
+  },
+  "platforms": {
+    "douyin": {
+      "title": "不露脸做科普动画！火柴人白板一笔画+自动配音全流程",
+      "tags": ["自媒体干货", "AI动画", "短视频制作"],
+      "composition": "XhsDeck916"
+    }
+  },
+  "audio": {
+    "mode": "full",
+    "bgm": "lofi",
+    "bgmVolume": 0.24,
+    "bgmDuckVolume": 0.11,
+    "voice": "zh-CN-YunxiNeural",
+    "rate": "+6%",
+    "showCaptions": true,
+    "captionStyle": "handwritten",
+    "autoSfx": true
+  },
+  "slides": [
+    {
+      "kind": "stickman_sketch",
+      "tag": "痛点破局",
+      "title": "不想露脸做科普？\n3步搭好自动流水线",
+      "subtitle": "零视频模型算力费 · 全本地声明式渲染",
+      "accent": "#EA580C",
+      "sketchStyle": "whiteboard",
+      "sketchLayout": "stage",
+      "stickmanPose": "wave",
+      "stickmanExpression": "happy",
+      "stickmanAccessory": "red_beanie",
+      "callout": "一份文案，配音、字幕、音效、白板全自动！",
+      "sketchSteps": [
+        { "label": "白板一笔画" },
+        { "label": "词级动态字幕" },
+        { "label": "零版权音效" }
+      ],
+      "sound": { "sound": "chime", "atSec": 0.12 },
+      "narration": "不想露脸也能做出高完播科普动画？今天三步带你搭一套零算力费用的白板火柴人流水线。",
+      "footer": "白板火柴人引擎 · 实战示例"
+    },
+    {
+      "kind": "stickman_sketch",
+      "tag": "核心步骤",
+      "title": "白板一笔画三步法",
+      "subtitle": "随着口播进度逐条生长，重点自动高亮",
+      "accent": "#2563EB",
+      "sketchStyle": "whiteboard",
+      "sketchLayout": "split",
+      "stickmanPose": "point_up",
+      "stickmanExpression": "happy",
+      "stickmanAccessory": "red_beanie",
+      "callout": "跟着口播节奏一笔一笔画出来，观众根本移不开眼！",
+      "sketchSteps": [
+        { "icon": "book", "label": "先定 20 秒钩子脚本", "detail": "先用 --preview-sec 20 审样片，再渲全片" },
+        { "icon": "spark", "label": "白板路径逐笔生长", "detail": "SVG 描边 + 马克笔光标，信息层层递进", "highlight": true },
+        { "icon": "bolt", "label": "词级字幕 + 点位音效", "detail": "Edge-TTS 自动对齐字词，关键点配叮声与翻页" }
+      ],
+      "sfxCues": [
+        { "sound": "sketch", "atSec": 0.15, "volume": 0.42 },
+        { "sound": "ding", "atSec": 3.2, "volume": 0.48 }
+      ],
+      "transition": "slide_up",
+      "narration": "第一步先写二十秒钩子脚本做样片预演；第二步用白板一笔画逐条呈现核心逻辑；第三步叠加词级动态字幕与动作音效。",
+      "footer": "支持 3:4 / 9:16 / 16:9 自适应"
+    },
+    {
+      "kind": "stickman_sketch",
+      "tag": "效率对比",
+      "title": "传统剪辑 vs 声明式白板",
+      "accent": "#059669",
+      "sketchStyle": "whiteboard",
+      "sketchLayout": "compare",
+      "stickmanPose": "eureka",
+      "stickmanExpression": "happy",
+      "stickmanAccessory": "red_beanie",
+      "callout": "把时间留给选题和观点，重复体力活交给代码！",
+      "left": {
+        "title": "传统手工剪辑",
+        "color": "#DC2626",
+        "points": [
+          "逐帧打关键帧耗时半天",
+          "手动对字幕轴极易错位",
+          "改一句台词全片返工"
+        ]
+      },
+      "right": {
+        "title": "声明式白板引擎",
+        "color": "#059669",
+        "points": [
+          "一份 JSON 一键出成片",
+          "词级时间戳与口型自动对齐",
+          "改文案 10 秒自动重渲"
+        ]
+      },
+      "sfxCues": [
+        { "sound": "paper", "atSec": 0.08 },
+        { "sound": "pop", "atSec": 2.4 }
+      ],
+      "transition": "wipe_left",
+      "narration": "相比传统手工剪辑动辄半天打关键帧，声明式白板引擎改一句文案只需十秒重渲，把精力全部留给内容本身。",
+      "footer": "效率提升 10 倍以上"
+    },
+    {
+      "kind": "stickman_sketch",
+      "tag": "彩蛋画风",
+      "title": "一键切换复古 CRT 荧幕",
+      "subtitle": "同一套骨架，秒切极简黑板或复古电视风",
+      "accent": "#22D3EE",
+      "sketchStyle": "retro_crt",
+      "sketchLayout": "stage",
+      "stickmanPose": "celebrate",
+      "stickmanExpression": "happy",
+      "stickmanAccessory": "glasses",
+      "callout": "点赞收藏，评论区告诉我你最想看哪种画风！",
+      "sketchSteps": [
+        { "label": "whiteboard" },
+        { "label": "minimal_dark" },
+        { "label": "retro_crt", "highlight": true }
+      ],
+      "sfxCues": [
+        { "sound": "whoosh", "atSec": 0.05 },
+        { "sound": "success", "atSec": 1.6 }
+      ],
+      "transition": "zoom",
+      "narration": "而且只需要改一个参数，就能一键切换极简黑板或复古电视风。记得点赞收藏，下期继续拆解更多实战模板！",
+      "footer": "social-publisher · 开源多平台创作引擎"
+    }
+  ]
+}

@@ -37,6 +37,18 @@ export const RemotionRoot: React.FC = () => {
           durationInFrames: calcFrames(props),
         })}
       />
+      <Composition
+        id="Landscape169"
+        component={DeckVideo}
+        durationInFrames={calcFrames(DEFAULT_DECK_PROPS)}
+        fps={FPS}
+        width={1920}
+        height={1080}
+        defaultProps={DEFAULT_DECK_PROPS}
+        calculateMetadata={({ props }) => ({
+          durationInFrames: calcFrames(props),
+        })}
+      />
     </>
   );
 };

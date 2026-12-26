@@ -1,0 +1,177 @@
+{
+  "mode": "video",
+  "theme": "cyber_tech",
+  "title": "AI番剧剪辑自动化！一键拼视频配音",
+  "tags": [
+    "AI动画",
+    "AI漫剧",
+    "自动化剪辑",
+    "效率工具",
+    "Remotion"
+  ],
+  "content": "把可灵、即梦、Veo、Sora 或本地 ComfyUI 生成的 4~8 秒 AI 动漫镜头，直接写进一份 spec.json，自动完成裁切变速、短片无缝循环、16:9 宽银幕适配、中文 AI 口播与 BGM 闪避，还能与 2.5D 动态漫和 2D 对口型角色同片混排！\n\n本条实测涵盖 4 大实战场景：\n1. 全幅沉浸竖屏番剧镜（短镜头无缝循环对齐长口播 + 漫画拟声词）\n2. 16:9 宽银幕电影信箱模式（横屏 AI 片段零裁切上竖屏）\n3. 上片下卡多镜头自动串联（单镜内串联多段 AI 视频 + 要点解说）\n4. 与 2D 对口型虚拟角色无缝混排收尾",
+  "brand": "AI ANIME PIPELINE",
+  "video": {
+    "composition": "XhsDeck34"
+  },
+  "audio": {
+    "mode": "full",
+    "voice": "zh-CN-YunxiNeural",
+    "rate": "+10%",
+    "bgm": "tech-pulse.mp3",
+    "bgmVolume": 0.26,
+    "bgmDuckVolume": 0.11,
+    "showCaptions": true
+  },
+  "platforms": {
+    "douyin": {
+      "title": "写JSON自动合成AI番剧！多镜头拼接加宽银幕与配音实测",
+      "tags": [
+        "AI漫剧",
+        "AI动画",
+        "视频剪辑",
+        "科技前沿"
+      ],
+      "composition": "XhsDeck916"
+    }
+  },
+  "slides": [
+    {
+      "kind": "video_clip",
+      "clipLayout": "full",
+      "tag": "CUT 01 · 全幅竖屏番剧",
+      "title": "短镜头无缝循环对齐长口播",
+      "subtitle": "3 秒 AI 动画片段自动循环匹配真实配音时长",
+      "accent": "#F43F5E",
+      "transition": "impact",
+      "cleanStage": true,
+      "video": "assets/clips/anime-sakura-vertical.mp4",
+      "loop": true,
+      "clipAudio": "mute",
+      "effects": [
+        "vignette"
+      ],
+      "sfx": [
+        {
+          "text": "高燃!!",
+          "x": 80,
+          "y": 17,
+          "rotate": -12,
+          "color": "#FACC15",
+          "style": "impact",
+          "delaySec": 0.25
+        }
+      ],
+      "bubbles": [
+        {
+          "speaker": "旁白",
+          "text": "AI 生成的 3~5 秒动漫短镜头，直接放进 video_clip 就能自动循环并叠加中文口播与漫画特效！",
+          "style": "narration",
+          "x": 50,
+          "y": 32,
+          "maxWidth": 720,
+          "tail": "none",
+          "delaySec": 0.45
+        }
+      ],
+      "narration": "很多模型一次只能生成三到五秒动画，现在直接放进视频片段分镜，会自动无缝循环对齐整段中文口播！"
+    },
+    {
+      "kind": "video_clip",
+      "clipLayout": "letterbox",
+      "tag": "CUT 02 · 16:9 映画宽银幕",
+      "title": "横屏 AI 番剧零裁切上竖屏",
+      "subtitle": "告别粗暴放大裁掉半张脸，上下黑边承载电影标题与字幕",
+      "summary": "原生支持 Veo / 可灵 / 即梦 / ComfyUI 产出的 16:9 横屏动画片段",
+      "accent": "#38BDF8",
+      "transition": "slash",
+      "cleanStage": true,
+      "video": "assets/clips/anime-mecha-wide.mp4",
+      "playbackRate": 0.9,
+      "loop": true,
+      "clipAudio": "mute",
+      "effects": [
+        "flash"
+      ],
+      "sfx": [
+        {
+          "text": "超燃!",
+          "x": 84,
+          "y": 24,
+          "rotate": -10,
+          "color": "#38BDF8",
+          "style": "neon",
+          "delaySec": 0.2
+        }
+      ],
+      "narration": "如果素材是十六比九横屏动漫，直接切换宽银幕信箱版式，完整保留构图细节，电影感瞬间拉满！"
+    },
+    {
+      "kind": "video_clip",
+      "clipLayout": "split",
+      "tag": "CUT 03 · 多镜头串联解说",
+      "title": "单镜串联多段 AI 镜头",
+      "summary": "同一段解说词内自动首尾切镜，节奏绝不单调",
+      "points": [
+        "支持 clipStartSec / clipEndSec 精确裁切与变速",
+        "支持 videoGen 声明式对接 Gemini Veo 或本地 ComfyUI",
+        "同一份视频可与 2.5D 动态漫和 2D 对口型角色自由混排"
+      ],
+      "accent": "#A855F7",
+      "transition": "wipe_left",
+      "cleanStage": false,
+      "clips": [
+        {
+          "video": "assets/clips/anime-mecha-wide.mp4",
+          "startSec": 0,
+          "endSec": 2.8,
+          "playbackRate": 1.0
+        },
+        {
+          "video": "assets/clips/anime-sakura-vertical.mp4",
+          "startSec": 0,
+          "endSec": 2.8,
+          "playbackRate": 1.0
+        }
+      ],
+      "loop": true,
+      "clipAudio": "mute",
+      "narration": "长解说还能把多段 AI 镜头首尾串联，上半屏流畅切镜，下半屏要点逐条弹入，一条流水线全部搞定。"
+    },
+    {
+      "kind": "puppet_stage",
+      "stageLayout": "stage_full",
+      "stageBackdrop": "cyber_lab",
+      "tag": "FIN · 三大动画路线合体",
+      "title": "AI 片段 × 2.5D 漫剧 × 2D 角色",
+      "accent": "#38BDF8",
+      "transition": "zoom",
+      "cleanStage": true,
+      "effects": [
+        "sparks"
+      ],
+      "actors": [
+        {
+          "id": "cat",
+          "name": "黑猫导演",
+          "preset": "mentor_cat",
+          "voice": "zh-CN-YunjianNeural",
+          "rate": "+10%",
+          "primaryColor": "#1E293B",
+          "accentColor": "#38BDF8",
+          "scale": 1.05
+        }
+      ],
+      "beats": [
+        {
+          "actorId": "cat",
+          "text": "方案一 AI 视频拼接、方案二 2D 对口型角色、方案三 2.5D 动态漫现在已经全部合体！快去拍你的第一部番剧吧！",
+          "expression": "cool",
+          "action": "cheer",
+          "bubbleStyle": "speech",
+          "sfx": "杀青!"
+        }
+      ]
+    }
+  ]
+}

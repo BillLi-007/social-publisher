@@ -19,6 +19,11 @@ dependencies = [
     "edge-tts>=7.0.0",
 ]
 
+[project.optional-dependencies]
+gemini = [
+    "google-genai>=2.30.1",
+]
+
 [project.urls]
 Homepage = "https://github.com/BillLi-007/social-publisher"
 Repository = "https://github.com/BillLi-007/social-publisher"

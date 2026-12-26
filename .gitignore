@@ -12,6 +12,7 @@ venv/
 video-studio/node_modules/
 video-studio/out/
 video-studio/public/_render_audio/
+video-studio/public/sfx/
 *.tsbuildinfo
 
 # Generated render outputs & logs

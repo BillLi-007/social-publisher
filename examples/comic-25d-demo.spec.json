@@ -1,0 +1,215 @@
+{
+  "mode": "video",
+  "theme": "manga_ink",
+  "title": "2.5D动态漫实测！写JSON生成漫剧",
+  "tags": [
+    "动态漫",
+    "AI动画",
+    "国漫风",
+    "效率工具",
+    "Remotion"
+  ],
+  "content": "不用打开剪辑软件逐帧K关键帧！只需要一份声明式 spec.json，就能把背景、透明角色立绘与前景粒子合成 2.5D 视差动态漫。\n\n本条实测视频涵盖 4 大核心动态漫能力：\n1. 三层 2.5D 视差舞台（远景慢移 + 角色独立入场呼吸 + 前景反向加速）\n2. 热血漫必备特效（集中线、震屏、闪白、火星、樱花瓣、半调网点）\n3. 定时炸裂拟声词与漫画对白气泡（shout / speech / narration）\n4. 多格漫画聚焦推进（斜切对决分格 + 上1下2三格漫自动按节拍高亮）",
+  "brand": "2.5D MOTION COMIC ENGINE",
+  "video": {
+    "composition": "XhsDeck34"
+  },
+  "audio": {
+    "mode": "full",
+    "voice": "zh-CN-YunxiNeural",
+    "rate": "+10%",
+    "bgm": "tech-pulse.mp3",
+    "bgmVolume": 0.28,
+    "bgmDuckVolume": 0.12,
+    "showCaptions": true
+  },
+  "platforms": {
+    "douyin": {
+      "title": "写JSON直接渲染2.5D高燃动态漫！分层视差加分格特效实测",
+      "tags": [
+        "动态漫",
+        "AI漫剧",
+        "动画制作",
+        "科技前沿"
+      ],
+      "composition": "XhsDeck916"
+    }
+  },
+  "slides": [
+    {
+      "kind": "comic_stage",
+      "tag": "EP.01 · 2.5D 分层动态漫",
+      "title": "一个人，就是一支漫剧团队",
+      "subtitle": "三层视差 × 集中线 × 震屏 × 拟声词",
+      "accent": "#EF4444",
+      "transition": "impact",
+      "cleanStage": true,
+      "bgImage": "assets/comic/bg-cyber-city.svg",
+      "charImage": "assets/comic/char-coder-hero.svg",
+      "fgImage": "assets/comic/fg-energy-sparks.svg",
+      "charAlign": "center",
+      "charScale": 0.84,
+      "charOffsetY": 8,
+      "charEnter": "zoom_burst",
+      "charIdle": "breathe",
+      "motion": "ken_burns",
+      "parallaxStrength": 1.25,
+      "effects": [
+        "speed_lines",
+        "shake",
+        "flash",
+        "sparks",
+        "vignette"
+      ],
+      "impactAtSec": 0.2,
+      "shakeIntensity": "heavy",
+      "sfx": [
+        {
+          "text": "觉醒!!",
+          "x": 82,
+          "y": 14,
+          "rotate": -14,
+          "color": "#FACC15",
+          "style": "impact",
+          "delaySec": 0.22
+        }
+      ],
+      "bubbles": [
+        {
+          "speaker": "主角",
+          "text": "谁说写代码只能做PPT？今天直接开启2.5D漫剧模式！",
+          "style": "shout",
+          "x": 46,
+          "y": 21,
+          "maxWidth": 620,
+          "tail": "bottom-left",
+          "delaySec": 0.55
+        }
+      ],
+      "narration": "谁说写配置只能出静态图？给背景、角色和前景分层后，瞬间拉出高燃2.5D动态漫纵深感！"
+    },
+    {
+      "kind": "comic_panels",
+      "tag": "VS 对决分格",
+      "title": "斜切双格 · 节奏瞬间拉满",
+      "accent": "#F43F5E",
+      "transition": "slash",
+      "cleanStage": false,
+      "panelLayout": "diagonal_2",
+      "effects": [
+        "halftone"
+      ],
+      "panels": [
+        {
+          "image": "assets/desk-ai-collab.jpg",
+          "speaker": "传统剪辑",
+          "caption": "手调几十层关键帧，做一分钟动态漫熬到凌晨三点！",
+          "bubbleStyle": "speech",
+          "sfx": "卡顿!",
+          "motion": "pan_left",
+          "effect": "vignette",
+          "accent": "#64748B",
+          "weight": 1
+        },
+        {
+          "image": "assets/comic/bg-cyber-city.svg",
+          "speaker": "声明式漫剧引擎",
+          "caption": "配置分格权重、集中线与拟声词，一键输出1080P高燃成片！",
+          "bubbleStyle": "shout",
+          "sfx": "唰——",
+          "motion": "shake",
+          "effect": "speed_lines",
+          "accent": "#EF4444",
+          "weight": 1.2
+        }
+      ],
+      "narration": "以前手动K关键帧熬夜通宵，现在斜切分格加集中线和拟声词，全部声明式一键自动驱动。"
+    },
+    {
+      "kind": "comic_panels",
+      "tag": "多格推进",
+      "title": "三格漫画 · 自动聚光逐格演绎",
+      "accent": "#38BDF8",
+      "transition": "wipe_left",
+      "cleanStage": false,
+      "panelLayout": "hero_plus_2",
+      "panels": [
+        {
+          "image": "assets/twilight-studio.jpg",
+          "caption": "第 1 格：先铺环境定调，镜头缓慢推进聚焦氛围。",
+          "bubbleStyle": "narration",
+          "motion": "zoom_in",
+          "accent": "#38BDF8",
+          "weight": 1.1
+        },
+        {
+          "image": "assets/desk-ai-collab.jpg",
+          "caption": "第 2 格：切换动作细节，激活高亮描边。",
+          "bubbleStyle": "speech",
+          "sfx": "叮!",
+          "motion": "pan_right",
+          "accent": "#A855F7",
+          "weight": 1
+        },
+        {
+          "image": "assets/comic/bg-shrine-dawn.svg",
+          "caption": "第 3 格：高潮收束反转，直接点爆情绪！",
+          "bubbleStyle": "narration",
+          "sfx": "轰!",
+          "motion": "zoom_out",
+          "effect": "flash",
+          "accent": "#F59E0B",
+          "weight": 1.1
+        }
+      ],
+      "narration": "多格漫画会根据权重自动按顺序聚光高亮，读到哪一格，哪一格就自动放大推进并弹出气泡。"
+    },
+    {
+      "kind": "comic_stage",
+      "tag": "FIN · 下期预告",
+      "title": "下一站：全自动 AI 漫剧流水线",
+      "subtitle": "点赞收藏，马上动手渲染你的第一条 2.5D 动态漫",
+      "accent": "#F59E0B",
+      "transition": "wipe_left",
+      "cleanStage": true,
+      "bgImage": "assets/comic/bg-shrine-dawn.svg",
+      "charImage": "assets/comic/char-coder-hero.svg",
+      "charAlign": "right",
+      "charScale": 0.84,
+      "charOffsetY": 8,
+      "charEnter": "slide_right",
+      "charIdle": "float",
+      "motion": "zoom_out",
+      "parallaxStrength": 1.1,
+      "effects": [
+        "petals",
+        "halftone",
+        "vignette"
+      ],
+      "sfx": [
+        {
+          "text": "出发!",
+          "x": 24,
+          "y": 20,
+          "rotate": -8,
+          "color": "#FEF08A",
+          "style": "neon",
+          "delaySec": 0.3
+        }
+      ],
+      "bubbles": [
+        {
+          "speaker": "旁白",
+          "text": "支持 3:4 小红书与 9:16 抖音双画幅自适应，换套立绘就能日更连载！",
+          "style": "narration",
+          "x": 31,
+          "y": 36,
+          "maxWidth": 450,
+          "tail": "none",
+          "delaySec": 0.55
+        }
+      ],
+      "narration": "换一套角色立绘和分镜脚本，就能同时输出小红书和抖音双画幅动态漫。快收藏起来试试吧！"
+    }
+  ]
+}

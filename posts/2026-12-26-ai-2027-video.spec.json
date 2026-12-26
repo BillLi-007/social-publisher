@@ -1,0 +1,267 @@
+{
+  "mode": "video",
+  "theme": "glass_aurora",
+  "title": "看完睡不着！2027 AI十大狠预判",
+  "tags": ["人工智能", "AIAgent", "大模型", "2027趋势", "职场危机", "科技前沿"],
+  "content": "2026 年 AI 刚长出手脚，2027 年就直接进入“商业清算与职场洗牌”！⚡\n\n2 分钟极光科普动画 + 全程中文播报，综合 Gartner、麦肯锡、a16z、红杉、IDC、中国信通院、高盛与世界经济论坛最新预测，一口气讲透 2027 AI & Agent 十大狠预判👇\n\n🔥 本片核心看点\n▫️商业清算：大企核心流程上 Agent 破 40%；Token 账单逼近薪资；网站开始做 AXO 给 AI 看！\n▫️物理突破：VLA 具身机器人进厂算“单件成本”，Altman / Amodei / 黄仁勋 / Hassabis 四位掌门人 AGI 时间表全对照！\n▫️职场红黑榜：基础文职与初级入门岗承压，前沿部署工程师 FDE、Agent 安全治理与“数字员工主管”需求井喷！\n\n📌 数据引自上述权威机构公开报告与领袖公开访谈，搭配同款 7 页极光玻璃图文更好收藏～\n\n2027 你最焦虑哪一点，又准备押注哪个新机会？评论区聊聊👇",
+  "video": {
+    "composition": "XhsDeck916"
+  },
+  "audio": {
+    "mode": "full",
+    "voice": "zh-CN-XiaoxiaoNeural",
+    "rate": "+18%",
+    "bgm": "tech-pulse.mp3",
+    "bgmVolume": 0.28,
+    "bgmDuckVolume": 0.12,
+    "showCaptions": true
+  },
+  "platforms": {
+    "douyin": {
+      "title": "2分钟看懂2027 AI十大预判！哪些岗位危险？",
+      "composition": "XhsDeck916",
+      "audio_mode": "full",
+      "tags": ["人工智能", "AIAgent", "2027趋势", "大模型", "职场干货"]
+    }
+  },
+  "brand": "2027 AI & AGENT FORECAST",
+  "slides": [
+    {
+      "kind": "cover",
+      "tag": "2027 权威趋势前瞻",
+      "icon": "spark",
+      "image": "assets/ai-2027-aurora-hero.jpg",
+      "motion": "zoom_in",
+      "title": "2027 AI 十大狠预判\n哪些岗位最危险？",
+      "subtitle": "综合 Gartner · 麦肯锡 · a16z · IDC · 信通院 · 高盛最新预测",
+      "accent": "#4F46E5",
+      "narration": "二零二六年 AI 刚长出手脚，二零二七年就要彻底摊牌！两分钟带你看完八大权威机构的十大狠预判，以及哪些岗位最危险！",
+      "footer": "2025→2026→2027 三部曲收官 · 建议点赞收藏",
+      "durationSec": 3.5
+    },
+    {
+      "kind": "illustration",
+      "layout": "split",
+      "motion": "ken_burns",
+      "transition": "slide_up",
+      "tag": "趋势 01–03 · 编队、机器经济与机器人",
+      "image": "assets/ai-2027-embodied-future.jpg",
+      "title": "Agent 编队进产线，网站做给 AI 看",
+      "subtitle": "数字智能体与物理机器人双双跨过 Demo 期",
+      "summary": "大企核心流程部署 Agent 破 40%，VLA 机器人进厂算“单件成本”",
+      "points": [
+        "多 Agent 编队上生产：告别单兵问答，进入数字员工协同交付",
+        "AXO 机器经济崛起：网站开始优化给 AI 智能体检索比价与下单",
+        "具身智能走向实战：VLA 通用大脑推动机器人进工厂物流拼成本"
+      ],
+      "accent": "#4F46E5",
+      "narration": "前三大剧变直接改写商业规则：超四成大企业把多 Agent 编队推上生产；网站开始做 AXO 给 AI 智能体直接调用结账；物理世界的 VLA 机器人也走出实验室，进厂比拼真实单件成本！",
+      "durationSec": 5.5
+    },
+    {
+      "kind": "mg_flow",
+      "transition": "fade",
+      "tag": "趋势 04–07 · 商业清算与底层暗战",
+      "icon": "layers",
+      "title": "从“烧 Token”转向严苛算账与筑防线",
+      "subtitle": "决定 2027 企业生死的四条隐形基础设施",
+      "accent": "#0284C7",
+      "steps": [
+        {
+          "badge": "算账 ROI",
+          "icon": "chart",
+          "color": "#0284C7",
+          "title": "Token 账单逼近薪资 · 复合 AI 路由",
+          "desc": "CFO 严查利润转化，SaaS 转向按结果付费，多模型动态路由成标配"
+        },
+        {
+          "badge": "入口与算电",
+          "icon": "bolt",
+          "color": "#7C3AED",
+          "title": "终端 AI 原生化 · AI 工厂拼单位效率",
+          "desc": "手机 PC 抢占系统默认入口，1.2 万亿基建改拼上下文内存与算电协同"
+        },
+        {
+          "badge": "数据与安全",
+          "icon": "shield",
+          "color": "#059669",
+          "title": "AI 上下文平台 · Agent 身份权限锁",
+          "desc": "脏数据必致 Agent 翻车，给智能体上户口、设权限红线成刚需预算"
+        }
+      ],
+      "narration": "接下来四条决定企业生死：重度科技公司 Token 账单开始逼近员工薪资，CFO 全面严查利润转化；手机电脑把 AI 做成系统默认入口；数据中心改拼算电协同；更要给自主智能体上身份锁、治理干净的数据上下文！",
+      "durationSec": 6.0
+    },
+    {
+      "kind": "bars",
+      "transition": "slide_up",
+      "tag": "趋势 08 · 四大掌门 AGI 时间表撞车",
+      "title": "顶级大佬眼里的“强大 AI”倒计时",
+      "subtitle": "公开访谈口径对照：虽然节奏有分歧，但窗口全面前移",
+      "accent": "#7C3AED",
+      "bars": [
+        {
+          "name": "Anthropic · Dario Amodei",
+          "valueLabel": "2026末–2027 诺贝尔级天才",
+          "percent": 98,
+          "color": "#EC4899"
+        },
+        {
+          "name": "NVIDIA · 黄仁勋",
+          "valueLabel": "超算集群实时推进物理AI",
+          "percent": 94,
+          "color": "#10B981"
+        },
+        {
+          "name": "OpenAI · Sam Altman",
+          "valueLabel": "2026–2028 关键AGI里程碑",
+          "percent": 88,
+          "color": "#3B82F6"
+        },
+        {
+          "name": "DeepMind · Demis Hassabis",
+          "valueLabel": "2030±1 稳健通用级AGI",
+          "percent": 76,
+          "color": "#6366F1"
+        }
+      ],
+      "narration": "最让人心跳加速的是四位顶级掌门的时间表：Anthropic 看向二零二七出现数据中心天才国度，黄仁勋称功能性 AGI 实时推进，Altman 瞄准二零二六到二八，DeepMind 最稳健看向二零三零左右！",
+      "durationSec": 5.5
+    },
+    {
+      "kind": "mg_compare",
+      "transition": "zoom",
+      "tag": "年度分水岭 · 逻辑彻底反转",
+      "icon": "bolt",
+      "title": "2026 试点狂欢 vs 2027 价值清算",
+      "subtitle": "麦肯锡、Gartner 与 IDC 的高度共识：不赚钱的 AI 全部出清",
+      "accent": "#4F46E5",
+      "vsLabel": "VS",
+      "left": {
+        "title": "2026 试点期",
+        "subtitle": "重炫技 · 拼参数",
+        "icon": "warning",
+        "color": "#E11D48",
+        "positive": false,
+        "points": [
+          "公司扎堆做 Demo，不管投入产出",
+          "单一大模型通吃，按人头买会员",
+          "个人用得很爽，企业利润没涨"
+        ]
+      },
+      "right": {
+        "title": "2027 清算期",
+        "subtitle": "重利润 · 控风险",
+        "icon": "check",
+        "color": "#059669",
+        "positive": true,
+        "points": [
+          "多 Agent 上核心产线，严查 EBIT",
+          "复合多模型路由，按任务结果付费",
+          "权限审计与数据治理成上线前提"
+        ]
+      },
+      "narration": "对比去年企业扎堆做炫技试点，二零二七年进入残酷的商业清算：不再按人头交智商税，而是按任务结果付费，没有数据治理和安全护栏的智能体根本不准上线！",
+      "durationSec": 5.5
+    },
+    {
+      "kind": "mg_chat",
+      "transition": "slide_up",
+      "tag": "2027 职场红黑榜 · 灵魂拷问",
+      "icon": "message",
+      "title": "哪些岗位最危险？新机会在哪？",
+      "subtitle": "基于世界经济论坛、高盛、麦肯锡与 IDC 公开数据",
+      "accent": "#0284C7",
+      "messages": [
+        {
+          "role": "left",
+          "sender": "焦虑的打工人",
+          "icon": "user",
+          "text": "2027 年到底哪些岗位最先承压？"
+        },
+        {
+          "role": "right",
+          "sender": "高危重构区",
+          "icon": "warning",
+          "color": "#E11D48",
+          "text": "基础文职行政、标准客服、初级写码 CRUD、套路美工文案与初级审计！呈现“低招聘、慢裁员”，新人入门岗收缩最快。"
+        },
+        {
+          "role": "left",
+          "sender": "焦虑的打工人",
+          "icon": "user",
+          "text": "那普通人和技术人明年该押注哪些爆发机会？"
+        },
+        {
+          "role": "right",
+          "sender": "2027 红利区",
+          "icon": "rocket",
+          "color": "#4F46E5",
+          "text": "前沿部署工程师 FDE、Agent 安全治理架构、算电与具身机器人运维、“数字员工主管”超级个体，以及高情感复杂决策岗！"
+        }
+      ],
+      "narration": "打工人最关心的问题来了！基础文职、标准客服、初级写码、套路美工和初级审计最先承压，新人入门岗明显收缩；而前沿部署工程师、Agent 安全治理、算电与机器人运维，以及会带数字员工集群的超级个体迎来井喷！",
+      "durationSec": 6.5
+    },
+    {
+      "kind": "mg_rings",
+      "transition": "fade",
+      "tag": "权威机构量化预警",
+      "icon": "chart",
+      "title": "4 组数据看透 2027 真实冲击度",
+      "subtitle": "不是一夜失业，而是剧烈的“人机分层”",
+      "accent": "#4F46E5",
+      "rings": [
+        {
+          "label": "个人感到提效",
+          "percent": 82,
+          "valueLabel": "80%+",
+          "sub": "McKinsey：个人用AI很爽",
+          "color": "#0EA5E9",
+          "icon": "spark"
+        },
+        {
+          "label": "企业利润转化",
+          "percent": 37,
+          "valueLabel": "37%",
+          "sub": "McKinsey：价值鸿沟巨大",
+          "color": "#F43F5E",
+          "icon": "target"
+        },
+        {
+          "label": "大企部署Agent",
+          "percent": 45,
+          "valueLabel": ">40%",
+          "sub": "McKinsey：切入核心流程",
+          "color": "#7C3AED",
+          "icon": "robot"
+        },
+        {
+          "label": "岗位被AI增强",
+          "percent": 48,
+          "valueLabel": "40–50%",
+          "sub": "高盛/WEF：重塑非直接消失",
+          "color": "#10B981",
+          "icon": "layers"
+        }
+      ],
+      "narration": "记住这四组权威数据：八成个人感到提效，但只有三成七企业赚到利润；超四成大企把智能体推入核心流程；接近一半岗位不是直接消失，而是被 AI 彻底重塑！",
+      "durationSec": 5.0
+    },
+    {
+      "kind": "illustration",
+      "layout": "poster",
+      "motion": "zoom_out",
+      "transition": "fade",
+      "tag": "2027 破局指南 · 评论区聊聊",
+      "image": "assets/ai-2027-aurora-hero.jpg",
+      "title": "淘汰你的不是 AI\n而是早半年用熟它的同行",
+      "subtitle": "搭好可复用工作流 + 管好数据上下文，做 2027 的前 10%！",
+      "summary": "2027 你最焦虑哪一点，又准备押注哪个新机会？",
+      "accent": "#38BDF8",
+      "narration": "二零二七淘汰你的从来不是 AI，而是比你早半年把智能体编队用成肌肉记忆的同行！点赞收藏，评论区立下你的明年目标！",
+      "footer": "搭配同款 7 页极光玻璃图文，收藏随时翻看",
+      "durationSec": 3.8
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+social-publisher
+Copyright 2026 BillLi-007
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-Party Inspirations & Attributions:
+- Certain video storytelling workflow patterns, stickman & whiteboard visual conventions,
+  word-level caption concepts, 20-second sample QA workflows, and AI video Character DNA
+  prompt preset structures in this project are inspired by:
+  doorlessai/stickman-video-director
+  https://github.com/doorlessai/stickman-video-director
+  Licensed under the MIT License.
+- Built-in procedural SFX (src/social_publisher/sfx_library.py) and ambient BGM
+  (src/social_publisher/audio_pipeline.py) are generated mathematically at runtime with
+  no external copyrighted audio assets bundled.

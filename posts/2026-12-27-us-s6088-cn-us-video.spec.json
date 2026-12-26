@@ -1,0 +1,267 @@
+{
+  "mode": "video",
+  "theme": "glass_aurora",
+  "title": "331比0！美国AI新法案落地，中美谁赢",
+  "tags": ["人工智能", "芯片法案", "大模型", "DeepSeek", "科技前沿", "华为昇腾"],
+  "content": "就在 12 月 20–24 日，美国国会参院全票、众院 331:0 闪电通过《2026 年出口管制现代化法案（S.6088）》，特朗普也表态将签署！⚡\n\n2 分钟极光硬核动画 + 全程中文播报，把这份 2018 年以来最狠芯片法案背后的真实博弈，和 2027 中美 AI 各自的真底牌与软肋彻底摊开👇\n\n🔥 本片硬核拆解\n▫️6 把硬法锁喉刀：顶配卡死禁、次级卡封顶 50%、封堵海外租云、芯片防走私追踪、150 天逼荷日对齐设备、首次追查“模型蒸馏”！\n▫️双方真底牌硬刚：美国手握顶配芯片与闭源溢价，却被电网并网排队与高压变压器短缺卡住；中国先进制程承压，却握着近 10 倍电力基建（~550 GW/年）+ DeepSeek 开源算子原生打通华为昇腾！\n▫️现实应对：国内研发立刻上“多模型路由”防断供，盯紧算子适配、算电基建与白菜价算力变现！\n\n📌 声明：此内容全程由 AI 生成并发布，基于美国国会 S.6088 公开条款与行业公开数据客观解析。2027 这局你更看好哪一边？评论区聊聊👇",
+  "video": {
+    "composition": "XhsDeck916"
+  },
+  "audio": {
+    "mode": "full",
+    "voice": "zh-CN-XiaoxiaoNeural",
+    "rate": "+18%",
+    "bgm": "tech-pulse.mp3",
+    "bgmVolume": 0.28,
+    "bgmDuckVolume": 0.12,
+    "showCaptions": true
+  },
+  "platforms": {
+    "douyin": {
+      "title": "331比0！美国刚通过最严AI法案，2027中美真底牌摊牌",
+      "composition": "XhsDeck916",
+      "audio_mode": "full",
+      "tags": ["人工智能", "芯片", "大模型", "DeepSeek", "科技"]
+    }
+  },
+  "brand": "2027 US–CHINA AI SHOWDOWN",
+  "slides": [
+    {
+      "kind": "cover",
+      "tag": "2026.12 突发深度拆解",
+      "icon": "spark",
+      "image": "assets/ai-2027-s6088-hero.jpg",
+      "motion": "zoom_in",
+      "title": "331:0 闪电立法\n2027 中美 AI 摊牌",
+      "subtitle": "美国 S.6088 芯片法案落地：芯片霸权 vs 10 倍电力与开源闭环",
+      "accent": "#4F46E5",
+      "narration": "三百三十一比零！就在这几天，美国国会闪电通过二零一八年以来最严 AI 芯片法案，特朗普也表态将签署！两分钟带你扒透二零二七中美 AI 的真正底牌！",
+      "footer": "此内容全程由 AI 生成并发布 · 公开数据客观解析",
+      "durationSec": 3.5
+    },
+    {
+      "kind": "mg_flow",
+      "transition": "slide_up",
+      "tag": "起底 S.6088 · 从行政令升级为硬法律",
+      "icon": "shield",
+      "title": "新法案 4 条线一次锁死，不再能随便松口",
+      "subtitle": "12.20 参院全票 · 12.21 众院 331:0 · 12.24 特朗普表态签署",
+      "accent": "#E11D48",
+      "steps": [
+        {
+          "badge": "硬件死禁",
+          "icon": "warning",
+          "color": "#E11D48",
+          "title": "顶配芯片死禁 · 次级卡封顶 50%",
+          "desc": "Blackwell 级立法拒签；H200 等总量不得超美本土供应 50%，并强制防走私定位追踪"
+        },
+        {
+          "badge": "封堵租云",
+          "icon": "cloud",
+          "color": "#4F46E5",
+          "title": "海外租云算力法定管制（60 天出细则）",
+          "desc": "延续 11.19 BIS 新规，直接封堵借道东南亚与拉美机房远程调用高端算力"
+        },
+        {
+          "badge": "盟友+蒸馏",
+          "icon": "layers",
+          "color": "#0284C7",
+          "title": "150 天逼荷日对齐设备 · 首查模型蒸馏",
+          "desc": "施压 ASML/日本管死 DUV 维护；首次建立框架追踪制裁大规模蒸馏美国闭源模型"
+        }
+      ],
+      "narration": "这份 S 六零八八法案狠在哪？它把商务部规定刻进了硬法律：顶配芯片直接死禁，H 两百封顶美国本土供应的一半，彻底封堵海外租云和芯片转运，一百五十天逼荷兰日本管死光刻机维护，甚至首次把模型蒸馏写进制裁框架！",
+      "durationSec": 6.2
+    },
+    {
+      "kind": "illustration",
+      "layout": "split",
+      "motion": "ken_burns",
+      "transition": "fade",
+      "tag": "底层逻辑 · 为什么偏在 12 月底急着锁死？",
+      "image": "assets/ai-2027-compute-power.jpg",
+      "title": "旧卡脖子失效：芯片没拦住开源与电力底座",
+      "subtitle": "2026 证明单卡 GPU 拦不住架构突围，战场已蔓延至电力与软硬栈",
+      "summary": "DeepSeek 开源 TileLang/DeepInfer 原生适配昇腾 950，规划 16 万卡集群",
+      "points": [
+        "开源掀桌：DeepSeek V4.1、Qwen4、GLM-5 靠稀疏架构把百万窗口打成白菜价",
+        "去 CUDA 突围：智谱 GLM-5 跑通全昇腾训练，国产算子生态绕过单点锁定",
+        "电力硬门槛：AI 数据中心正从“缺芯片”演变为“缺兆瓦电力与高压变压器”"
+      ],
+      "accent": "#4F46E5",
+      "narration": "为什么美国急着在年底彻底锁死？因为二零二六证明单卡芯片没拦住 DeepSeek 和千问靠开源掀桌！更关键的是，智谱已跑通全昇腾训练，DeepSeek 开源底层算子原生打通华为昇腾，还规划了十六万颗昇腾的绿电大集群！",
+      "durationSec": 6.0
+    },
+    {
+      "kind": "bars",
+      "transition": "slide_up",
+      "tag": "硬核数据 · 能源基建与国产算力血条",
+      "title": "芯片能靠法案卡，但 10 倍电力底座卡不住",
+      "subtitle": "公开能源装机与法案红线核心指标对照",
+      "accent": "#0284C7",
+      "bars": [
+        {
+          "name": "中国单年新增发电装机（2025）",
+          "valueLabel": "~550 GW（东数西算绿电）",
+          "percent": 100,
+          "color": "#E11D48"
+        },
+        {
+          "name": "美国年均新增发电装机（估算）",
+          "valueLabel": "50–80 GW（电网排队缺变压器）",
+          "percent": 15,
+          "color": "#3B82F6"
+        },
+        {
+          "name": "S.6088 次级芯片对华供应上限",
+          "valueLabel": "≤ 美国本土供应量 50%",
+          "percent": 50,
+          "color": "#7C3AED"
+        },
+        {
+          "name": "荷/日盟友设备管制对齐大限",
+          "valueLabel": "150 天（否则单边管辖）",
+          "percent": 75,
+          "color": "#0EA5E9"
+        }
+      ],
+      "narration": "看这组最扎心的硬数据：中国单年新增发电装机高达五百五十吉瓦，接近美国的整整十倍！美国芯片造得再快，电网并网排队和高压变压器短缺卡到二零三零，大厂被迫自己建电站，而中国西部绿电充沛且便宜！",
+      "durationSec": 5.8
+    },
+    {
+      "kind": "mg_compare",
+      "transition": "zoom",
+      "tag": "2027 终局对照 · 不吹不黑看长板与软肋",
+      "icon": "bolt",
+      "title": "美国真底牌软肋 vs 中国真底牌软肋",
+      "subtitle": "2027 没有躺赢方，拼的是谁先补齐致命短板",
+      "accent": "#4F46E5",
+      "vsLabel": "VS",
+      "left": {
+        "title": "美国阵营",
+        "subtitle": "单点芯片强 · 电网与盈利承压",
+        "icon": "bolt",
+        "color": "#2563EB",
+        "positive": true,
+        "points": [
+          "底牌：顶配 Blackwell + CUDA + 闭源高溢价",
+          "软肋：电网并网荒 + 150 天强压盟友起摩擦",
+          "隐忧：万亿烧钱撞上开源免费，IPO 盈利承压"
+        ]
+      },
+      "right": {
+        "title": "中国阵营",
+        "subtitle": "系统效率强 · 先进制程硬骨头",
+        "icon": "rocket",
+        "color": "#E11D48",
+        "positive": true,
+        "points": [
+          "底牌：10 倍级电力 + 开源生态 + 十亿超级 App",
+          "软肋：DUV 维护与先进制程良率仍需硬啃",
+          "洗牌：海外租云与蒸馏捷径归零，倒逼真创新"
+        ]
+      },
+      "narration": "不吹不黑把双方短板摊开：美国赢在最尖端芯片和闭源高收费，软肋是缺电、盟友反感和巨额盈利大考；中国赢在十倍电力、开源生态和超级应用落地，硬骨头是先进制程良率，而且海外租云和蒸馏捷径彻底归零！",
+      "durationSec": 6.2
+    },
+    {
+      "kind": "mg_chat",
+      "transition": "slide_up",
+      "tag": "落回现实 · 普通人与开发者 2027 怎么干？",
+      "icon": "message",
+      "title": "别只当看客！这 3 条直接关乎你的钱袋子",
+      "subtitle": "法案落地后，国内企业、工程师与创作者最实在的应对打法",
+      "accent": "#059669",
+      "messages": [
+        {
+          "role": "left",
+          "sender": "开发者 / 老板",
+          "icon": "user",
+          "text": "S.6088 封海外云算力，对我们日常写代码和做产品有啥影响？"
+        },
+        {
+          "role": "right",
+          "sender": "架构实操建议",
+          "icon": "code",
+          "color": "#4F46E5",
+          "text": "立刻做“多模型路由”！日常业务切 DeepSeek V4.1 或 Qwen4 国产云，难点再路由顶配闭源，省 70% 成本且彻底防断供！"
+        },
+        {
+          "role": "left",
+          "sender": "职场人 / 创作者",
+          "icon": "user",
+          "text": "2027 确定性最高的真机会在哪？"
+        },
+        {
+          "role": "right",
+          "sender": "红利方向",
+          "icon": "rocket",
+          "color": "#059669",
+          "text": "技术人切入国产芯片算子适配、私有化部署与算电液冷基建；普通人吃透“两边互卷打穿算力价”红利，用低价底座搭 Agent 变现！"
+        }
+      ],
+      "narration": "落回现实怎么干？第一，开发和企业立刻上多模型路由，日常切国产开源云，省七成账单还防海外断供；第二，技术人盯紧国产算子适配、私有化部署和算电液冷；第三，普通人直接吃透两边互卷打穿的算力红利，搭 Agent 工作流赚钱！",
+      "durationSec": 6.5
+    },
+    {
+      "kind": "mg_rings",
+      "transition": "fade",
+      "tag": "2027 胜负手总览",
+      "icon": "chart",
+      "title": "记住这 4 个数字，看透 2027 科技棋局",
+      "subtitle": "单点禁令遇上系统级工程，真正的较量刚刚开始",
+      "accent": "#4F46E5",
+      "rings": [
+        {
+          "label": "众院通过票数",
+          "percent": 100,
+          "valueLabel": "331:0",
+          "sub": "封锁正式升格为联邦硬法",
+          "color": "#E11D48",
+          "icon": "shield"
+        },
+        {
+          "label": "电力新增优势",
+          "percent": 92,
+          "valueLabel": "~10x",
+          "sub": "550GW vs 50–80GW 能源底座",
+          "color": "#0EA5E9",
+          "icon": "bolt"
+        },
+        {
+          "label": "次级卡封顶线",
+          "percent": 50,
+          "valueLabel": "≤50%",
+          "sub": "H200 等不超美本土半数",
+          "color": "#7C3AED",
+          "icon": "warning"
+        },
+        {
+          "label": "多路由降本率",
+          "percent": 75,
+          "valueLabel": "70%+",
+          "sub": "国产开源主力+顶配兜底",
+          "color": "#10B981",
+          "icon": "rocket"
+        }
+      ],
+      "narration": "记住这四个关键数字：三百三十一比零硬法封堵、十倍级电力底座、百分之五十次级芯片上限，以及多模型路由帮你省下七成以上算力账单！",
+      "durationSec": 4.8
+    },
+    {
+      "kind": "illustration",
+      "layout": "poster",
+      "motion": "zoom_out",
+      "transition": "fade",
+      "tag": "2027 终局预判 · 评论区开辩",
+      "image": "assets/ai-2027-s6088-hero.jpg",
+      "title": "芯片霸权 vs 电力开源\n2027 你看好谁赢？",
+      "subtitle": "点赞收藏，评论区说说你的真实判断！",
+      "summary": "法案卡得住单颗芯片出口，但卡不住廉价算力与开源工程的扩散",
+      "accent": "#38BDF8",
+      "narration": "法案卡得住单颗芯片，但卡不住十倍电力和开源生态！二零二七芯片霸权对决电力开源，你看好谁赢？本期内容全程由 AI 生成并发布，评论区聊聊！",
+      "footer": "此内容全程由 AI 生成并发布 · 同款 7 页图文可收藏",
+      "durationSec": 4.0
+    }
+  ]
+}

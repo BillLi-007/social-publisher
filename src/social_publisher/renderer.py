@@ -61,6 +61,15 @@ THEMES: dict[str, dict[str, str]] = {
         "primary": "#38BDF8",
         "dark": "1",
     },
+    "glass_aurora": {
+        "bg": "#F7F9FF",
+        "glow1": "rgba(56, 189, 248, 0.24)",
+        "glow2": "rgba(167, 139, 250, 0.22)",
+        "grid": "rgba(99, 102, 241, 0.035)",
+        "primary_grad": "linear-gradient(135deg, #0EA5E9 0%, #6366F1 52%, #A855F7 100%)",
+        "primary": "#4F46E5",
+        "aurora": "1",
+    },
 }
 
 CYBER_THEME_COLORS: tuple[str, ...] = ("#FB7185", "#38BDF8", "#C084FC", "#34D399")
@@ -196,7 +205,79 @@ body {{
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }}
 .footer-right {{ font-size: 19.5px; font-weight: 800; color: #38BDF8; flex-shrink: 0; white-space: nowrap; }}
-""" + (_cyber_dark_override_css() if t.get("dark") else "")
+""" + (_cyber_dark_override_css() if t.get("dark") else (_glass_aurora_override_css() if t.get("aurora") else ""))
+
+
+def _glass_aurora_override_css() -> str:
+    """浅色极光玻璃风覆写样式（珍珠白弥散极光 + 磨砂毛玻璃卡片 + 柔和晶体描边）。"""
+    return """
+html body {
+  background-color: #F7F9FF !important;
+  background-image:
+    radial-gradient(circle at 12% 8%, rgba(56, 189, 248, 0.26) 0%, transparent 44%),
+    radial-gradient(circle at 88% 14%, rgba(167, 139, 250, 0.22) 0%, transparent 42%),
+    radial-gradient(circle at 18% 88%, rgba(45, 212, 191, 0.18) 0%, transparent 42%),
+    radial-gradient(circle at 86% 90%, rgba(244, 114, 182, 0.15) 0%, transparent 40%),
+    linear-gradient(rgba(99, 102, 241, 0.032) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(99, 102, 241, 0.032) 1px, transparent 1px) !important;
+  background-size: 100% 100%, 100% 100%, 100% 100%, 100% 100%, 36px 36px, 36px 36px !important;
+  color: #0F172A !important;
+}
+html body .pill {
+  background: rgba(255, 255, 255, 0.80) !important;
+  backdrop-filter: blur(16px) !important;
+  color: #1E293B !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.95) !important;
+  box-shadow: 0 8px 24px rgba(99, 102, 241, 0.12), 0 0 0 1px rgba(148, 163, 184, 0.16) !important;
+}
+html body .pill-dot {
+  background: linear-gradient(135deg, #0EA5E9, #8B5CF6) !important;
+  box-shadow: 0 0 8px rgba(99, 102, 241, 0.45) !important;
+}
+html body .highlight-line {
+  box-shadow: 0 18px 40px rgba(99, 102, 241, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+}
+html body .topic-chip {
+  background: rgba(255, 255, 255, 0.78) !important;
+  backdrop-filter: blur(12px) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.92) !important;
+  box-shadow: 0 6px 18px rgba(99, 102, 241, 0.08), 0 0 0 1px rgba(199, 210, 254, 0.45) !important;
+  color: #1E293B !important;
+}
+html body .q-card, html body .month-card, html body .col-box, html body .kpi-card,
+html body .panel, html body .list-card, html body .chart-wrap, html body .caption-card,
+html body .art-frame {
+  background: rgba(255, 255, 255, 0.76) !important;
+  backdrop-filter: blur(18px) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.94) !important;
+  box-shadow: 0 14px 36px rgba(99, 102, 241, 0.08), 0 0 0 1px rgba(199, 210, 254, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
+}
+html body .ag-item, html body .tier-card, html body .panel-note, html body .chart-note {
+  background: rgba(248, 250, 255, 0.74) !important;
+  border: 1.5px solid rgba(199, 210, 254, 0.55) !important;
+}
+html body .month-header, html body .col-head, html body .panel-head {
+  border-bottom: 1.5px solid rgba(148, 163, 184, 0.24) !important;
+}
+html body .q-months, html body .col-sub, html body .panel-src {
+  background: rgba(238, 242, 255, 0.85) !important;
+  color: #4338CA !important;
+  border: 1px solid rgba(199, 210, 254, 0.65) !important;
+}
+html body .tip-box {
+  background: linear-gradient(135deg, rgba(224, 242, 254, 0.82) 0%, rgba(237, 233, 254, 0.82) 100%) !important;
+  backdrop-filter: blur(14px) !important;
+  border: 1.5px solid rgba(129, 140, 248, 0.55) !important;
+  box-shadow: 0 10px 26px rgba(99, 102, 241, 0.10) !important;
+}
+html body .footer {
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.90) 0%, rgba(30, 41, 59, 0.90) 100%) !important;
+  backdrop-filter: blur(16px) !important;
+  border: 1.5px solid rgba(199, 210, 254, 0.35) !important;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16) !important;
+}
+html body .footer-right { color: #7DD3FC !important; }
+"""
 
 
 def _cyber_dark_override_css() -> str:

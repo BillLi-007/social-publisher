@@ -10,10 +10,16 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
+import { computeShakeTransform } from "./ComicEffects";
+import { ComicPanelsScene, ComicStageScene } from "./ComicScene";
+import { DynamicCaption } from "./DynamicCaption";
 import { IllustrationScene, computeMotionTransform, resolveSlideImageSrc } from "./IllustrationScene";
 import { MgIcon } from "./MgIcons";
 import { MgChatScene, MgCompareScene, MgFlowScene, MgRingsScene } from "./MgScene";
-import { DeckVideoProps, VideoSlide, VideoThemePalette, resolveTheme } from "./types";
+import { PuppetStageScene } from "./PuppetStageScene";
+import { StickmanScene } from "./StickmanScene";
+import { VideoClipScene } from "./VideoClipScene";
+import { CaptionStyleName, DeckVideoProps, VideoSlide, VideoThemePalette, resolveTheme } from "./types";
 
 export type { DeckVideoProps, VideoSlide } from "./types";
 
@@ -85,7 +91,7 @@ const SceneHeader: React.FC<{
 };
 
 /**
- * 渲染底部动态口播字幕条与品牌页脚。
+ * 渲染底部词级动态口播字幕条与品牌页脚。
  */
 const SceneFooter: React.FC<{
   slide: VideoSlide;
@@ -93,44 +99,64 @@ const SceneFooter: React.FC<{
   accent: string;
   theme: VideoThemePalette;
   showCaptions: boolean;
-}> = ({ slide, brand, accent, theme, showCaptions }) => (
+  captionStyle: CaptionStyleName;
+  leadInFrames: number;
+  hideBrandBar?: boolean;
+}> = ({ slide, brand, accent, theme, showCaptions, captionStyle, leadInFrames, hideBrandBar = false }) => (
   <div>
-    {showCaptions && slide.narration && (
-      <div
-        style={{
-          marginTop: 16,
-          padding: "16px 24px",
-          borderRadius: 18,
-          background: theme.captionBg,
-          border: `2px solid ${accent}`,
-          color: theme.captionText,
-          fontSize: 24,
-          fontWeight: 700,
-          lineHeight: 1.45,
-          textAlign: "center",
-          boxShadow: "0 10px 24px rgba(15,23,42,0.18)",
-        }}
-      >
-        {slide.narration}
-      </div>
+    {showCaptions && (
+      <DynamicCaption
+        slide={slide}
+        accent={accent}
+        theme={theme}
+        captionStyle={captionStyle}
+        leadInFrames={leadInFrames}
+        compact={hideBrandBar}
+      />
     )}
 
-    <div
-      style={{
-        marginTop: 14,
-        padding: "16px 24px",
-        borderRadius: 20,
-        background: theme.footerBg,
-        color: theme.footerText,
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "center",
-      }}
-    >
-      <span style={{ fontSize: 21, fontWeight: 600 }}>{slide.footer || brand}</span>
-      <span style={{ fontSize: 21, fontWeight: 800, color: "#38BDF8" }}>点赞收藏 · 持续更新</span>
-    </div>
+    {!hideBrandBar && (
+      <div
+        style={{
+          marginTop: 14,
+          padding: "16px 24px",
+          borderRadius: 20,
+          background: theme.footerBg,
+          color: theme.footerText,
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+        }}
+      >
+        <span style={{ fontSize: 21, fontWeight: 600 }}>{slide.footer || brand}</span>
+        <span style={{ fontSize: 21, fontWeight: 800, color: "#38BDF8" }}>点赞收藏 · 持续更新</span>
+      </div>
+    )}
   </div>
+);
+
+/**
+ * 渲染单页分镜的口播与所有 SFX 音效触发轨（DRY：所有分镜分支统一复用）。
+ */
+const SceneAudioLayer: React.FC<{
+  slide: VideoSlide;
+  leadInFrames: number;
+  voiceVolume: number;
+  fps: number;
+}> = ({ slide, leadInFrames, voiceVolume, fps }) => (
+  <>
+    {slide.audioSrc && (
+      <Sequence from={leadInFrames}>
+        <Audio src={staticFile(slide.audioSrc)} volume={voiceVolume} />
+      </Sequence>
+    )}
+    {slide.sfxTracks &&
+      slide.sfxTracks.map((track, idx) => (
+        <Sequence key={`sfx-${idx}`} from={Math.max(0, Math.round(track.atSec * fps))}>
+          <Audio src={staticFile(track.src)} volume={track.volume} />
+        </Sequence>
+      ))}
+  </>
 );
 
 const SlideScene: React.FC<{
@@ -141,8 +167,9 @@ const SlideScene: React.FC<{
   theme: VideoThemePalette;
   durationFrames: number;
   showCaptions: boolean;
+  captionStyle: CaptionStyleName;
   voiceVolume: number;
-}> = ({ slide, index, total, brand, theme, durationFrames, showCaptions, voiceVolume }) => {
+}> = ({ slide, index, total, brand, theme, durationFrames, showCaptions, captionStyle, voiceVolume }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const accent = slide.accent || theme.defaultAccent;
@@ -154,8 +181,12 @@ const SlideScene: React.FC<{
     extrapolateRight: "clamp",
   });
 
-  // 场景级入场转场支持（fade / slide_up / zoom）
+  // 场景级入场转场支持（fade / slide_up / zoom / slash / impact / wipe_left）
   const transition = slide.transition || "fade";
+  const slashProgress = interpolate(frame, [0, 12], [0, 100], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
   const sceneOpacity =
     transition === "fade"
       ? Math.min(interpolate(frame, [0, 8], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }), fadeOut)
@@ -165,7 +196,15 @@ const SlideScene: React.FC<{
       ? `translateY(${interpolate(enter, [0, 1], [60, 0]).toFixed(1)}px)`
       : transition === "zoom"
         ? `scale(${interpolate(enter, [0, 1], [0.94, 1]).toFixed(4)})`
-        : "none";
+        : transition === "impact"
+          ? `scale(${interpolate(enter, [0, 1], [1.14, 1]).toFixed(4)}) ${computeShakeTransform(frame, fps, 0.04, "light")}`
+          : "none";
+  const sceneClipPath =
+    transition === "slash"
+      ? `polygon(0 0, ${Math.min(100, slashProgress + 18).toFixed(1)}% 0, ${slashProgress.toFixed(1)}% 100%, 0 100%)`
+      : transition === "wipe_left"
+        ? `inset(0 ${(100 - slashProgress).toFixed(1)}% 0 0)`
+        : undefined;
 
   const progressRatio = ((index + Math.min(frame / Math.max(durationFrames, 1), 1)) / total) * 100;
   const leadInFrames = Math.max(0, Math.round((slide.audioLeadInSec ?? 0.25) * fps));
@@ -184,7 +223,20 @@ const SlideScene: React.FC<{
     />
   );
   const footerNode = (
-    <SceneFooter slide={slide} brand={brand} accent={accent} theme={theme} showCaptions={showCaptions} />
+    <SceneFooter
+      slide={slide}
+      brand={brand}
+      accent={accent}
+      theme={theme}
+      showCaptions={showCaptions}
+      captionStyle={captionStyle}
+      leadInFrames={leadInFrames}
+      hideBrandBar={Boolean(slide.cleanStage)}
+    />
+  );
+
+  const audioLayerNode = (
+    <SceneAudioLayer slide={slide} leadInFrames={leadInFrames} voiceVolume={voiceVolume} fps={fps} />
   );
 
   const bgStyle: React.CSSProperties = {
@@ -195,17 +247,81 @@ const SlideScene: React.FC<{
     color: theme.textPrimary,
     opacity: sceneOpacity,
     transform: sceneTransform,
+    clipPath: sceneClipPath,
   };
+
+  // 分支 0：方案 3（2.5D 分层动态漫）、路线 B（2D 角色对口型）、路线 A（AI 视频片段）与方案 B（火柴人白板一笔画）
+  if (
+    kind === "comic_stage" ||
+    kind === "comic_panels" ||
+    kind === "puppet_stage" ||
+    kind === "video_clip" ||
+    kind === "stickman_sketch"
+  ) {
+    return (
+      <AbsoluteFill style={bgStyle}>
+        {audioLayerNode}
+        {kind === "stickman_sketch" ? (
+          <StickmanScene
+            slide={slide}
+            accent={accent}
+            theme={theme}
+            durationFrames={durationFrames}
+            leadInFrames={leadInFrames}
+            headerNode={headerNode}
+            footerNode={footerNode}
+          />
+        ) : kind === "comic_stage" ? (
+          <ComicStageScene
+            slide={slide}
+            accent={accent}
+            theme={theme}
+            durationFrames={durationFrames}
+            headerNode={headerNode}
+            footerNode={footerNode}
+            showCaptions={showCaptions}
+          />
+        ) : kind === "comic_panels" ? (
+          <ComicPanelsScene
+            slide={slide}
+            accent={accent}
+            theme={theme}
+            durationFrames={durationFrames}
+            headerNode={headerNode}
+            footerNode={footerNode}
+            showCaptions={showCaptions}
+          />
+        ) : kind === "video_clip" ? (
+          <VideoClipScene
+            slide={slide}
+            accent={accent}
+            theme={theme}
+            durationFrames={durationFrames}
+            headerNode={headerNode}
+            footerNode={footerNode}
+            showCaptions={showCaptions}
+          />
+        ) : (
+          <PuppetStageScene
+            slide={slide}
+            accent={accent}
+            theme={theme}
+            durationFrames={durationFrames}
+            leadInFrames={leadInFrames}
+            headerNode={headerNode}
+            footerNode={footerNode}
+            showCaptions={showCaptions}
+          />
+        )}
+      </AbsoluteFill>
+    );
+  }
 
   // 分支 1：方案 1 动态插画绘本分镜（illustration）
   if (kind === "illustration") {
     return (
       <AbsoluteFill style={bgStyle}>
-        {slide.audioSrc && (
-          <Sequence from={leadInFrames}>
-            <Audio src={staticFile(slide.audioSrc)} volume={voiceVolume} />
-          </Sequence>
-        )}
+        {audioLayerNode}
         <IllustrationScene
           slide={slide}
           accent={accent}
@@ -224,11 +340,7 @@ const SlideScene: React.FC<{
     const coverTransform = computeMotionTransform(slide.motion || "zoom_in", frame, durationFrames);
     return (
       <AbsoluteFill style={{ ...bgStyle, overflow: "hidden" }}>
-        {slide.audioSrc && (
-          <Sequence from={leadInFrames}>
-            <Audio src={staticFile(slide.audioSrc)} volume={voiceVolume} />
-          </Sequence>
-        )}
+        {audioLayerNode}
         <Img
           src={coverImgSrc}
           style={{
@@ -335,11 +447,7 @@ const SlideScene: React.FC<{
 
   return (
     <AbsoluteFill style={{ ...bgStyle, padding: "58px 54px 48px" }}>
-      {slide.audioSrc && (
-        <Sequence from={leadInFrames}>
-          <Audio src={staticFile(slide.audioSrc)} volume={voiceVolume} />
-        </Sequence>
-      )}
+      {audioLayerNode}
 
       <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", height: "100%" }}>
         <div>
@@ -543,6 +651,7 @@ export const DeckVideo: React.FC<DeckVideoProps> = ({
   const duckBgmVol = audioResolved?.bgmDuckVolume ?? 0.13;
   const voiceVol = audioResolved?.voiceVolume ?? 1.0;
   const showCaptions = Boolean(audioResolved?.showCaptions);
+  const captionStyle: CaptionStyleName = audioResolved?.captionStyle || "karaoke";
 
   // 动态计算每一帧的 BGM 音量：0.6s 开头淡入 + 口播期自动闪避 + 1.2s 结尾淡出
   const calcBgmVolume = (f: number): number => {
@@ -578,6 +687,7 @@ export const DeckVideo: React.FC<DeckVideoProps> = ({
             theme={theme}
             durationFrames={seg.dur}
             showCaptions={showCaptions}
+            captionStyle={captionStyle}
             voiceVolume={voiceVol}
           />
         </Sequence>

@@ -13,6 +13,7 @@ import asyncio
 import copy
 import json
 import math
+import re
 import shutil
 import struct
 import subprocess
@@ -22,6 +23,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .sfx_library import resolve_slide_sfx_tracks
+from .video_gen import ensure_generated_clip, probe_video_meta
+
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 VIDEO_STUDIO_DIR = PROJECT_ROOT / "video-studio"
 PUBLIC_DIR = VIDEO_STUDIO_DIR / "public"
@@ -29,7 +33,9 @@ BUILTIN_BGM_DIR = PUBLIC_DIR / "bgm"
 RENDER_AUDIO_ROOT = PUBLIC_DIR / "_render_audio"
 
 VALID_AUDIO_MODES = ("silent", "bgm", "voiceover", "full")
+VALID_CAPTION_STYLES = ("karaoke", "word_flash", "handwritten", "classic")
 SUPPORTED_SLIDE_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".svg"}
+SUPPORTED_SLIDE_VIDEO_EXTS = {".mp4", ".mov", ".webm", ".m4v"}
 DEFAULT_VOICE = "zh-CN-XiaoxiaoNeural"
 DEFAULT_RATE = "+6%"
 
@@ -45,6 +51,7 @@ class PreparedAudioJob:
     voice_clips: list[str]
     bgm_src: str
     image_clips: list[str] = field(default_factory=list)
+    sfx_count: int = 0
 
     def cleanup(self) -> None:
         """渲染完成后清理临时音频与 props 目录，保持工程干净。"""
@@ -189,20 +196,344 @@ def ensure_builtin_bgm() -> dict[str, Path]:
     return result
 
 
-async def _synthesize_edge_tts_batch(
-    tasks: list[tuple[str, Path]],
-    *,
-    voice: str,
-    rate: str,
-    pitch: str,
-) -> None:
+@dataclass(frozen=True)
+class _TtsItem:
+    """单条 Edge-TTS 语音合成任务（支持多角色差异化音色、语速与音调）。"""
+
+    text: str
+    out_file: Path
+    voice: str
+    rate: str
+    pitch: str
+
+
+async def _synthesize_edge_tts_items(items: list[_TtsItem]) -> dict[Path, list[dict[str, Any]]]:
+    """并发批量合成多条口播语音，并同步采集 Edge-TTS WordBoundary 词级时间轴。"""
     import edge_tts
 
-    async def _one(text: str, out_file: Path) -> None:
-        comm = edge_tts.Communicate(text=text, voice=voice, rate=rate, pitch=pitch)
-        await comm.save(str(out_file))
+    word_timings: dict[Path, list[dict[str, Any]]] = {}
 
-    await asyncio.gather(*(_one(text, path) for text, path in tasks))
+    async def _one(item: _TtsItem) -> None:
+        comm = edge_tts.Communicate(
+            text=item.text,
+            voice=item.voice,
+            rate=item.rate,
+            pitch=item.pitch,
+            boundary="WordBoundary",
+        )
+        words: list[dict[str, Any]] = []
+        audio_buf = bytearray()
+        async for chunk in comm.stream():
+            c_type = chunk.get("type")
+            if c_type == "audio":
+                data = chunk.get("data")
+                if data:
+                    audio_buf.extend(data)
+            elif c_type in ("WordBoundary", "SentenceBoundary"):
+                w_text = str(chunk.get("text") or "").strip()
+                if not w_text:
+                    continue
+                start_sec = round(float(chunk.get("offset", 0)) / 10_000_000.0, 3)
+                dur_sec = round(float(chunk.get("duration", 0)) / 10_000_000.0, 3)
+                words.append(
+                    {
+                        "text": w_text,
+                        "startSec": start_sec,
+                        "endSec": round(start_sec + max(0.05, dur_sec), 3),
+                        "_kind": c_type,
+                    }
+                )
+
+        item.out_file.parent.mkdir(parents=True, exist_ok=True)
+        item.out_file.write_bytes(bytes(audio_buf))
+        # 优先使用更细粒度的 WordBoundary，若当前音色未输出则保留 SentenceBoundary
+        fine = [{k: v for k, v in w.items() if k != "_kind"} for w in words if w.get("_kind") == "WordBoundary"]
+        if fine:
+            word_timings[item.out_file] = fine
+        else:
+            word_timings[item.out_file] = [{k: v for k, v in w.items() if k != "_kind"} for w in words]
+
+    await asyncio.gather(*(_one(item) for item in items))
+    return word_timings
+
+
+_PHRASE_BREAK_RE = re.compile(r"[，。！？；：、,.!?;:\n]+")
+_TOKEN_SPLIT_RE = re.compile(r"[A-Za-z0-9]+(?:[._'-][A-Za-z0-9]+)*|[\u4e00-\u9fff]|[^\s]")
+
+
+def _visual_width(text: str) -> float:
+    """估算中英文混排文本的视觉全角宽度，用于竖屏字幕防溢出断行。"""
+    width = 0.0
+    for ch in text:
+        width += 0.56 if ord(ch) < 128 else 1.0
+    return width
+
+
+def _join_tokens_display(tokens: list[str]) -> str:
+    """智能拼接词列表：相邻英文/数字自动补空格，中文紧凑相连。"""
+    out: list[str] = []
+    for tok in tokens:
+        if out and out[-1] and tok:
+            prev_ascii = out[-1][-1].isalnum() and ord(out[-1][-1]) < 128
+            curr_ascii = tok[0].isalnum() and ord(tok[0]) < 128
+            if prev_ascii and curr_ascii:
+                out.append(" ")
+        out.append(tok)
+    return "".join(out)
+
+
+def _split_word_into_display_tokens(word: dict[str, Any]) -> list[dict[str, Any]]:
+    """将长句块（如仅返回 SentenceBoundary 时）进一步拆分为可读子词并按字宽分配时间。"""
+    text = str(word.get("text") or "").strip()
+    s_sec = float(word.get("startSec") or 0.0)
+    e_sec = max(s_sec + 0.05, float(word.get("endSec") or (s_sec + 0.2)))
+    if _visual_width(text) <= 5.5:
+        return [{"text": text, "startSec": round(s_sec, 3), "endSec": round(e_sec, 3)}]
+
+    raw_tokens = _TOKEN_SPLIT_RE.findall(text)
+    if len(raw_tokens) <= 1:
+        return [{"text": text, "startSec": round(s_sec, 3), "endSec": round(e_sec, 3)}]
+
+    # 将相邻汉字每 2~3 字合并为一个自然词群，英文单词保持完整，避免逐字过于碎裂
+    grouped: list[str] = []
+    buf = ""
+    for tok in raw_tokens:
+        is_cjk = len(tok) == 1 and "\u4e00" <= tok <= "\u9fff"
+        if is_cjk:
+            buf += tok
+            if len(buf) >= 2:
+                grouped.append(buf)
+                buf = ""
+        else:
+            if buf:
+                grouped.append(buf)
+                buf = ""
+            grouped.append(tok)
+    if buf:
+        grouped.append(buf)
+
+    weights = [max(0.4, _visual_width(g)) for g in grouped]
+    total_w = sum(weights) or 1.0
+    span = e_sec - s_sec
+    cursor = s_sec
+    result: list[dict[str, Any]] = []
+    for g, w in zip(grouped, weights):
+        seg = span * (w / total_w)
+        result.append({"text": g, "startSec": round(cursor, 3), "endSec": round(cursor + seg, 3)})
+        cursor += seg
+    return result
+
+
+def _build_caption_cues(
+    narration: str,
+    duration_sec: float,
+    raw_words: list[dict[str, Any]] | None = None,
+    *,
+    max_line_width: float = 16.5,
+) -> list[dict[str, Any]]:
+    """将词级时间戳（或纯文本兜底）聚合为适合竖屏阅读的语义短句字幕数组。"""
+    clean_text = narration.strip()
+    if not clean_text and not raw_words:
+        return []
+
+    words: list[dict[str, Any]] = []
+    if raw_words:
+        for w in raw_words:
+            words.extend(_split_word_into_display_tokens(w))
+    else:
+        # 兜底策略：无 WordBoundary（如现成 audioFile）时按语义标点分段并按字宽线性分配时间
+        segments = [seg.strip() for seg in _PHRASE_BREAK_RE.split(clean_text) if seg.strip()]
+        if not segments:
+            segments = [clean_text]
+        total_w = sum(max(1.0, _visual_width(seg)) for seg in segments)
+        safe_dur = max(0.5, float(duration_sec))
+        cursor = 0.0
+        for seg in segments:
+            seg_dur = safe_dur * (max(1.0, _visual_width(seg)) / total_w)
+            words.extend(
+                _split_word_into_display_tokens(
+                    {"text": seg, "startSec": round(cursor, 3), "endSec": round(cursor + seg_dur, 3)}
+                )
+            )
+            cursor += seg_dur
+
+    if not words:
+        return []
+
+    phrases: list[dict[str, Any]] = []
+    cur_words: list[dict[str, Any]] = []
+    cur_width = 0.0
+
+    def _flush() -> None:
+        nonlocal cur_words, cur_width
+        if not cur_words:
+            return
+        display_words: list[dict[str, Any]] = []
+        for idx, item in enumerate(cur_words):
+            t_str = str(item["text"])
+            if idx > 0 and display_words:
+                prev_t = str(display_words[-1]["text"])
+                prev_ascii = prev_t[-1].isalnum() and ord(prev_t[-1]) < 128
+                curr_ascii = t_str[0].isalnum() and ord(t_str[0]) < 128
+                if prev_ascii and curr_ascii:
+                    t_str = f" {t_str}"
+            display_words.append(
+                {
+                    "text": t_str,
+                    "startSec": round(float(item["startSec"]), 3),
+                    "endSec": round(float(item["endSec"]), 3),
+                }
+            )
+        phrases.append(
+            {
+                "text": _join_tokens_display([str(w["text"]) for w in cur_words]),
+                "startSec": display_words[0]["startSec"],
+                "endSec": display_words[-1]["endSec"],
+                "words": display_words,
+            }
+        )
+        cur_words = []
+        cur_width = 0.0
+
+    for idx, w in enumerate(words):
+        w_text = str(w["text"])
+        w_width = _visual_width(w_text)
+        prev_end = float(cur_words[-1]["endSec"]) if cur_words else float(w["startSec"])
+        gap = float(w["startSec"]) - prev_end
+
+        # 遇到自然停顿（>=0.38s）或超出单行宽度阈值时平滑换句
+        if cur_words and (cur_width + w_width > max_line_width or gap >= 0.38):
+            _flush()
+
+        cur_words.append(w)
+        cur_width += w_width
+
+        # 强标点结尾直接断句，保持语义完整
+        if w_text and w_text[-1] in "。！？；!?;，," and cur_width >= 7.0:
+            _flush()
+        elif idx == len(words) - 1:
+            _flush()
+
+    _flush()
+    return phrases
+
+
+def _decode_audio_to_pcm16(audio_path: Path, sample_rate: int = 24000) -> bytes:
+    """使用 ffmpeg 将任意音频解码为单声道 16-bit PCM 字节流（经标准 WAV 中转以兼容精简版 ffmpeg）。"""
+    ffmpeg = find_bundled_binary("ffmpeg")
+    tmp_wav = audio_path.with_suffix(".dec.wav")
+    try:
+        proc = subprocess.run(
+            [
+                ffmpeg,
+                "-y",
+                "-v",
+                "error",
+                "-i",
+                str(audio_path),
+                "-ac",
+                "1",
+                "-ar",
+                str(sample_rate),
+                str(tmp_wav),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if proc.returncode != 0 or not tmp_wav.is_file():
+            raise RuntimeError(f"音频解码 WAV 失败 ({audio_path}): {proc.stderr.strip()}")
+        with wave.open(str(tmp_wav), "rb") as wf:
+            return wf.readframes(wf.getnframes())
+    finally:
+        tmp_wav.unlink(missing_ok=True)
+
+
+def _compute_envelope_from_pcm16(
+    pcm_bytes: bytes,
+    sample_rate: int = 24000,
+    fps: int = 30,
+) -> list[float]:
+    """按视频帧率计算归一化 RMS 响度包络（0.00~1.00），用于 2D 角色精准口型同步。"""
+    total_samples = len(pcm_bytes) // 2
+    if total_samples <= 0:
+        return []
+
+    samples_per_frame = max(1, sample_rate // fps)
+    rms_values: list[float] = []
+    for start in range(0, total_samples, samples_per_frame):
+        end = min(total_samples, start + samples_per_frame)
+        chunk = pcm_bytes[start * 2 : end * 2]
+        count = len(chunk) // 2
+        if count <= 0:
+            continue
+        vals = struct.unpack(f"<{count}h", chunk)
+        mean_sq = sum(v * v for v in vals) / count
+        rms_values.append(math.sqrt(mean_sq) / 32768.0)
+
+    if not rms_values:
+        return []
+
+    # 采用 95 分位数作自适应参考峰值，避免偶发爆音压扁整体口型幅度
+    sorted_rms = sorted(rms_values)
+    ref_peak = max(sorted_rms[int(len(sorted_rms) * 0.95)], 0.04)
+    envelope: list[float] = []
+    for val in rms_values:
+        norm = min(1.0, val / ref_peak)
+        # 轻度噪声门控，确保句间停顿时彻底闭嘴
+        envelope.append(0.0 if norm < 0.09 else round(norm, 2))
+    return envelope
+
+
+def _stitch_beats_audio(
+    beat_clips: list[Path],
+    out_mp3: Path,
+    *,
+    sample_rate: int = 24000,
+    gap_sec: float = 0.22,
+) -> tuple[float, list[tuple[float, float]], list[float]]:
+    """拼接多角色台词片段为单条 MP3，并返回总时长、各句起止秒及 30fps 响度包络。"""
+    gap_samples = int(sample_rate * gap_sec)
+    gap_bytes = b"\x00\x00" * gap_samples
+
+    stitched = bytearray()
+    timings: list[tuple[float, float]] = []
+    cursor_samples = 0
+
+    for idx, clip_path in enumerate(beat_clips):
+        pcm = _decode_audio_to_pcm16(clip_path, sample_rate=sample_rate)
+        n_samples = len(pcm) // 2
+        start_sec = round(cursor_samples / sample_rate, 3)
+        stitched.extend(pcm)
+        cursor_samples += n_samples
+        end_sec = round(cursor_samples / sample_rate, 3)
+        timings.append((start_sec, end_sec))
+
+        if idx < len(beat_clips) - 1:
+            stitched.extend(gap_bytes)
+            cursor_samples += gap_samples
+
+    tmp_wav = out_mp3.with_suffix(".wav")
+    with wave.open(str(tmp_wav), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sample_rate)
+        wf.writeframes(stitched)
+
+    ffmpeg = find_bundled_binary("ffmpeg")
+    proc = subprocess.run(
+        [ffmpeg, "-y", "-v", "error", "-i", str(tmp_wav), "-codec:a", "libmp3lame", "-b:a", "128k", str(out_mp3)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    tmp_wav.unlink(missing_ok=True)
+    if proc.returncode != 0:
+        raise RuntimeError(f"拼接多角色音轨转码失败 ({out_mp3}): {proc.stderr.strip()}")
+
+    total_sec = cursor_samples / sample_rate
+    envelope = _compute_envelope_from_pcm16(bytes(stitched), sample_rate=sample_rate, fps=30)
+    return total_sec, timings, envelope
 
 
 def _resolve_bgm_file(bgm_name: str, spec_dir: Path, temp_audio_dir: Path, job_id: str) -> str:
@@ -229,42 +560,234 @@ def _resolve_bgm_file(bgm_name: str, spec_dir: Path, temp_audio_dir: Path, job_i
     return f"_render_audio/{job_id}/{dst.name}"
 
 
+@dataclass(frozen=True)
+class _MediaStageContext:
+    """单次视频渲染任务的图片暂存上下文。"""
+
+    spec_dir: Path
+    temp_dir: Path
+    job_id: str
+
+
+@dataclass(frozen=True)
+class _ImageFieldMapping:
+    """图片字段映射规则（原始路径键、暂存路径键、远程 URL 键及后缀/中文描述）。"""
+
+    raw_key: str
+    src_key: str
+    url_key: str
+    suffix: str
+    desc: str
+
+
+def _stage_image_ref(
+    target: dict[str, Any],
+    mapping: _ImageFieldMapping,
+    ctx: _MediaStageContext,
+    stem: str,
+    label: str,
+) -> str | None:
+    """将单张图片引用（远程 URL 或本地相对/绝对路径）解析并暂存至 Remotion public 临时目录。"""
+    raw_img = str(target.get(mapping.raw_key) or "").strip()
+    if not raw_img:
+        return None
+
+    if raw_img.lower().startswith(("http://", "https://")):
+        target[mapping.url_key] = raw_img
+        target.pop(mapping.src_key, None)
+        return raw_img
+
+    p = Path(raw_img)
+    src = p if p.is_absolute() else (ctx.spec_dir / p).resolve()
+    if not src.is_file():
+        raise FileNotFoundError(f"{label}文件不存在：{src}")
+    ext = src.suffix.lower()
+    if ext not in SUPPORTED_SLIDE_IMAGE_EXTS:
+        raise ValueError(f"{label}不支持的图片格式 '{ext}'，可选：{sorted(SUPPORTED_SLIDE_IMAGE_EXTS)}")
+
+    dst = ctx.temp_dir / f"{stem}{ext}"
+    shutil.copy2(src, dst)
+    target[mapping.src_key] = f"_render_audio/{ctx.job_id}/{dst.name}"
+    target.pop(mapping.url_key, None)
+    return str(dst)
+
+
+def _stage_video_ref(
+    target: dict[str, Any],
+    ctx: _MediaStageContext,
+    stem: str,
+    label: str,
+) -> str | None:
+    """将单段视频引用（本地 MP4/MOV/WEBM 或远程 URL）暂存至 Remotion 目录并探测真实时长。"""
+    raw_vid = str(target.get("video") or "").strip()
+    if not raw_vid:
+        return None
+
+    if raw_vid.lower().startswith(("http://", "https://")):
+        target["videoUrl"] = raw_vid
+        target.pop("videoSrc", None)
+        return raw_vid
+
+    p = Path(raw_vid)
+    src = p if p.is_absolute() else (ctx.spec_dir / p).resolve()
+    if not src.is_file():
+        raise FileNotFoundError(f"{label}视频文件不存在：{src}")
+    ext = src.suffix.lower()
+    if ext not in SUPPORTED_SLIDE_VIDEO_EXTS:
+        raise ValueError(f"{label}不支持的视频格式 '{ext}'，可选：{sorted(SUPPORTED_SLIDE_VIDEO_EXTS)}")
+
+    dst = ctx.temp_dir / f"{stem}{ext}"
+    shutil.copy2(src, dst)
+    target["videoSrc"] = f"_render_audio/{ctx.job_id}/{dst.name}"
+    target.pop("videoUrl", None)
+
+    # 探测视频真实时长，供 Remotion 自动无缝循环与无口播时对齐镜长
+    meta = probe_video_meta(dst, find_bundled_binary("ffprobe"))
+    target["clipDurationSec"] = meta.duration_sec
+    return str(dst)
+
+
 def _resolve_slide_media(
     slides: list[dict[str, Any]],
     spec_dir: Path,
     temp_dir: Path,
     job_id: str,
 ) -> list[str]:
-    """解析并暂存视频分镜中的本地插画素材，供 Remotion 通过 staticFile() 安全加载。"""
+    """解析并暂存视频分镜中的单图、2.5D 多层素材（背景/人物/前景）及多格漫画分格图。"""
+    ctx = _MediaStageContext(spec_dir=spec_dir, temp_dir=temp_dir, job_id=job_id)
+    layer_mappings = (
+        _ImageFieldMapping("image", "imageSrc", "imageUrl", "img", "插画"),
+        _ImageFieldMapping("bgImage", "bgImageSrc", "bgImageUrl", "bg", "背景层"),
+        _ImageFieldMapping("charImage", "charImageSrc", "charImageUrl", "char", "人物层"),
+        _ImageFieldMapping("fgImage", "fgImageSrc", "fgImageUrl", "fg", "前景层"),
+    )
+    panel_mapping = _ImageFieldMapping("image", "imageSrc", "imageUrl", "panel", "分格插画")
     staged: list[str] = []
+
     for idx, slide in enumerate(slides):
-        raw_img = str(slide.get("image") or "").strip()
         kind = str(slide.get("kind") or "").strip().lower()
+        page_label = f"第 {idx + 1} 页"
 
-        if not raw_img:
-            if kind == "illustration" and not slide.get("imageSrc") and not slide.get("imageUrl"):
-                raise ValueError(f"第 {idx + 1} 页为 illustration 插画分镜，但未配置 image 路径")
-            continue
+        # 1. 解析顶层单图及 2.5D 分层图（image / bgImage / charImage / fgImage）
+        for mapping in layer_mappings:
+            saved = _stage_image_ref(
+                slide,
+                mapping,
+                ctx,
+                f"slide-{idx + 1:02d}-{mapping.suffix}",
+                f"{page_label}{mapping.desc}",
+            )
+            if saved:
+                staged.append(saved)
 
-        if raw_img.lower().startswith(("http://", "https://")):
-            slide["imageUrl"] = raw_img
-            slide.pop("imageSrc", None)
-            staged.append(raw_img)
-            continue
+        # 2. 解析多格漫画分镜（comic_panels）中的各格插画
+        panels = slide.get("panels")
+        if isinstance(panels, list):
+            for p_idx, panel in enumerate(panels):
+                if not isinstance(panel, dict):
+                    continue
+                saved = _stage_image_ref(
+                    panel,
+                    panel_mapping,
+                    ctx,
+                    f"slide-{idx + 1:02d}-panel-{p_idx + 1:02d}",
+                    f"{page_label}第 {p_idx + 1} 格",
+                )
+                if saved:
+                    staged.append(saved)
 
-        p = Path(raw_img)
-        src = p if p.is_absolute() else (spec_dir / p).resolve()
-        if not src.is_file():
-            raise FileNotFoundError(f"第 {idx + 1} 页插画文件不存在：{src}")
-        ext = src.suffix.lower()
-        if ext not in SUPPORTED_SLIDE_IMAGE_EXTS:
-            raise ValueError(f"第 {idx + 1} 页不支持的插画格式 '{ext}'，可选：{sorted(SUPPORTED_SLIDE_IMAGE_EXTS)}")
+        # 2.5 解析 2D 角色剧场（puppet_stage）的白板配图与自定义角色部件贴图
+        board = slide.get("board")
+        if isinstance(board, dict):
+            board_mapping = _ImageFieldMapping("image", "imageSrc", "imageUrl", "board", "白板插图")
+            saved = _stage_image_ref(board, board_mapping, ctx, f"slide-{idx + 1:02d}-board", f"{page_label}白板插图")
+            if saved:
+                staged.append(saved)
 
-        dst = temp_dir / f"slide-{idx + 1:02d}-img{ext}"
-        shutil.copy2(src, dst)
-        slide["imageSrc"] = f"_render_audio/{job_id}/{dst.name}"
-        slide.pop("imageUrl", None)
-        staged.append(str(dst))
+        actors = slide.get("actors")
+        if isinstance(actors, list):
+            part_mappings = (
+                _ImageFieldMapping("bodyImage", "bodyImageSrc", "bodyImageUrl", "body", "角色主体"),
+                _ImageFieldMapping("mouthClosedImage", "mouthClosedImageSrc", "mouthClosedImageUrl", "mclosed", "闭嘴部件"),
+                _ImageFieldMapping("mouthOpenImage", "mouthOpenImageSrc", "mouthOpenImageUrl", "mopen", "张嘴部件"),
+                _ImageFieldMapping("eyesClosedImage", "eyesClosedImageSrc", "eyesClosedImageUrl", "eclosed", "闭眼部件"),
+            )
+            for a_idx, actor in enumerate(actors):
+                custom_parts = actor.get("customParts") if isinstance(actor, dict) else None
+                if not isinstance(custom_parts, dict):
+                    continue
+                for pm in part_mappings:
+                    saved = _stage_image_ref(
+                        custom_parts,
+                        pm,
+                        ctx,
+                        f"slide-{idx + 1:02d}-actor-{a_idx + 1:02d}-{pm.suffix}",
+                        f"{page_label}角色 {a_idx + 1} {pm.desc}",
+                    )
+                    if saved:
+                        staged.append(saved)
+
+        # 2.8 解析路线 A（video_clip）视频片段：支持按需调用 videoGen 自动生成 + 暂存单段或多段串联 MP4
+        video_gen_cfg = slide.get("videoGen")
+        if isinstance(video_gen_cfg, dict) and not slide.get("video"):
+            gen_path = ensure_generated_clip(video_gen_cfg, spec_dir, f"slide-{idx + 1:02d}")
+            slide["video"] = str(gen_path)
+
+        saved_vid = _stage_video_ref(slide, ctx, f"slide-{idx + 1:02d}-clip", f"{page_label}主视频")
+        if saved_vid:
+            staged.append(saved_vid)
+
+        sub_clips = slide.get("clips")
+        if isinstance(sub_clips, list):
+            for c_idx, sub in enumerate(sub_clips):
+                if not isinstance(sub, dict):
+                    continue
+                saved_sub = _stage_video_ref(
+                    sub,
+                    ctx,
+                    f"slide-{idx + 1:02d}-clip-{c_idx + 1:02d}",
+                    f"{page_label}第 {c_idx + 1} 段视频",
+                )
+                if saved_sub:
+                    staged.append(saved_sub)
+
+        # 3. 强约束校验：避免渲染空白分镜
+        if kind == "illustration" and not slide.get("imageSrc") and not slide.get("imageUrl"):
+            raise ValueError(f"{page_label}为 illustration 插画分镜，但未配置 image 路径")
+        if kind == "video_clip":
+            has_single = bool(slide.get("videoSrc") or slide.get("videoUrl"))
+            has_multi = isinstance(sub_clips, list) and any(
+                isinstance(c, dict) and (c.get("videoSrc") or c.get("videoUrl")) for c in sub_clips
+            )
+            if not has_single and not has_multi:
+                raise ValueError(f"{page_label}为 video_clip 视频分镜，请配置 video、clips 或 videoGen")
+            # 若未显式指定 durationSec 且无口播，自动采用片段有效时长
+            if not slide.get("durationSec") and not slide.get("narration") and not slide.get("beats"):
+                rate = max(0.25, float(slide.get("playbackRate") or 1.0))
+                if has_multi:
+                    total_sub = sum(
+                        max(0.5, (float(c.get("endSec") or c.get("clipDurationSec") or 3.0) - float(c.get("startSec") or 0.0)) / max(0.25, float(c.get("playbackRate") or rate)))
+                        for c in sub_clips
+                        if isinstance(c, dict) and (c.get("videoSrc") or c.get("videoUrl"))
+                    )
+                    slide["durationSec"] = round(max(1.5, total_sub), 2)
+                elif slide.get("clipDurationSec"):
+                    s_sec = max(0.0, float(slide.get("clipStartSec") or 0.0))
+                    e_sec = float(slide.get("clipEndSec") or slide["clipDurationSec"])
+                    slide["durationSec"] = round(max(1.5, (e_sec - s_sec) / rate), 2)
+        if kind == "comic_stage":
+            has_any_layer = any(
+                slide.get(k)
+                for k in ("bgImageSrc", "bgImageUrl", "imageSrc", "imageUrl", "charImageSrc", "charImageUrl")
+            )
+            if not has_any_layer:
+                raise ValueError(f"{page_label}为 comic_stage 动态漫分镜，请至少配置 bgImage / image / charImage 之一")
+        if kind == "comic_panels":
+            if not isinstance(panels, list) or len(panels) == 0:
+                raise ValueError(f"{page_label}为 comic_panels 多格漫画分镜，但未配置 panels 列表")
+            for p_idx, panel in enumerate(panels):
+                if not isinstance(panel, dict) or (not panel.get("imageSrc") and not panel.get("imageUrl")):
+                    raise ValueError(f"{page_label} comic_panels 第 {p_idx + 1} 格未配置 image 路径")
     return staged
 
 
@@ -297,12 +820,15 @@ def prepare_audio_props(
 
     voice_clips: list[str] = []
 
-    # 1. 若需要 AI 口播（voiceover / full），批量合成每页 narration 并自动对齐 durationSec
+    # 1. 若需要 AI 口播（voiceover / full），批量合成每页 narration / 多角色 beats 并提取 30fps 口型包络
     if mode in ("voiceover", "full"):
-        tts_tasks: list[tuple[str, Path]] = []
+        tts_items: list[_TtsItem] = []
         slide_clip_map: dict[int, Path] = {}
+        # 记录包含多角色分句台词 beats 的页面：slide_idx -> [(beat_idx, temp_mp3)]
+        slide_beat_clips: dict[int, list[tuple[int, Path]]] = {}
+
         for idx, slide in enumerate(slides):
-            # 允许用户直接指定现成录音文件 audioFile，否则根据 narration 合成
+            # 允许用户直接指定现成录音文件 audioFile
             if slide.get("audioFile"):
                 raw_a = Path(str(slide["audioFile"]))
                 src_a = raw_a if raw_a.is_absolute() else (spec_path.parent / raw_a).resolve()
@@ -313,31 +839,141 @@ def prepare_audio_props(
                 slide_clip_map[idx] = dst_a
                 continue
 
+            # 分角色多句对话 beats 优先：每个角色可用独立 voice/rate/pitch 并发合成后再拼接
+            beats = slide.get("beats")
+            if isinstance(beats, list) and len(beats) > 0:
+                actor_map = {
+                    str(a.get("id")): a
+                    for a in (slide.get("actors") or [])
+                    if isinstance(a, dict) and a.get("id")
+                }
+                beat_list: list[tuple[int, Path]] = []
+                for b_idx, beat in enumerate(beats):
+                    if not isinstance(beat, dict):
+                        continue
+                    b_text = str(beat.get("text") or "").strip()
+                    if not b_text:
+                        continue
+                    actor_cfg = actor_map.get(str(beat.get("actorId") or ""), {})
+                    b_voice = str(actor_cfg.get("voice") or voice)
+                    b_rate = str(actor_cfg.get("rate") or rate)
+                    b_pitch = str(actor_cfg.get("pitch") or pitch)
+                    beat_mp3 = temp_audio_dir / f"slide-{idx + 1:02d}-beat-{b_idx + 1:02d}.mp3"
+                    tts_items.append(_TtsItem(b_text, beat_mp3, b_voice, b_rate, b_pitch))
+                    beat_list.append((b_idx, beat_mp3))
+                if beat_list:
+                    slide_beat_clips[idx] = beat_list
+                    continue
+
             narration = str(slide.get("narration") or "").strip()
             if narration:
                 out_mp3 = temp_audio_dir / f"slide-{idx + 1:02d}.mp3"
-                tts_tasks.append((narration, out_mp3))
+                tts_items.append(_TtsItem(narration, out_mp3, voice, rate, pitch))
                 slide_clip_map[idx] = out_mp3
 
-        if tts_tasks:
-            asyncio.run(_synthesize_edge_tts_batch(tts_tasks, voice=voice, rate=rate, pitch=pitch))
+        tts_word_map: dict[Path, list[dict[str, Any]]] = {}
+        if tts_items:
+            tts_word_map = asyncio.run(_synthesize_edge_tts_items(tts_items))
 
+        # 1a. 拼接多角色 beats 音轨，精确回填每句 startSec/endSec、30fps 口型包络与词级字幕时间轴
+        for idx, beat_entries in slide_beat_clips.items():
+            stitched_mp3 = temp_audio_dir / f"slide-{idx + 1:02d}.mp3"
+            dur, timings, envelope = _stitch_beats_audio([p for _, p in beat_entries], stitched_mp3)
+            beats_ref = slides[idx].get("beats") or []
+            merged_words: list[dict[str, Any]] = []
+            merged_texts: list[str] = []
+            for (b_idx, beat_path), (s_sec, e_sec) in zip(beat_entries, timings):
+                if 0 <= b_idx < len(beats_ref) and isinstance(beats_ref[b_idx], dict):
+                    beats_ref[b_idx]["startSec"] = s_sec
+                    beats_ref[b_idx]["endSec"] = e_sec
+                    b_text = str(beats_ref[b_idx].get("text") or "").strip()
+                    if b_text:
+                        merged_texts.append(b_text)
+                    raw_bw = tts_word_map.get(beat_path) or []
+                    if raw_bw:
+                        for w in raw_bw:
+                            merged_words.append(
+                                {
+                                    "text": w["text"],
+                                    "startSec": round(s_sec + float(w["startSec"]), 3),
+                                    "endSec": round(s_sec + float(w["endSec"]), 3),
+                                }
+                            )
+                    elif b_text:
+                        merged_words.append({"text": b_text, "startSec": s_sec, "endSec": e_sec})
+
+            slides[idx]["audioSrc"] = f"_render_audio/{job_id}/{stitched_mp3.name}"
+            slides[idx]["audioLeadInSec"] = lead_in_sec
+            slides[idx]["audioEnvelope"] = envelope
+            slides[idx]["captionCues"] = _build_caption_cues(" ".join(merged_texts), dur, merged_words)
+            slides[idx]["durationSec"] = round(max(min_slide_sec, lead_in_sec + dur + pad_sec), 2)
+            voice_clips.append(str(stitched_mp3))
+
+        # 1b. 处理单音轨 narration / audioFile（提取词级字幕时间轴；puppet_stage / stickman_sketch 同步提取口型包络）
         for idx, clip_path in slide_clip_map.items():
             dur = probe_audio_duration(clip_path)
             slides[idx]["audioSrc"] = f"_render_audio/{job_id}/{clip_path.name}"
             slides[idx]["audioLeadInSec"] = lead_in_sec
+            kind_lower = str(slides[idx].get("kind") or "").strip().lower()
+            if kind_lower in ("puppet_stage", "stickman_sketch"):
+                pcm = _decode_audio_to_pcm16(clip_path, sample_rate=24000)
+                slides[idx]["audioEnvelope"] = _compute_envelope_from_pcm16(pcm, sample_rate=24000, fps=30)
+            slides[idx]["captionCues"] = _build_caption_cues(
+                str(slides[idx].get("narration") or ""),
+                dur,
+                tts_word_map.get(clip_path),
+            )
             # 自动对齐画面时长 = 开场呼吸留白 + 真实口播时长 + 收尾阅读缓冲
             slides[idx]["durationSec"] = round(max(min_slide_sec, lead_in_sec + dur + pad_sec), 2)
             voice_clips.append(str(clip_path))
     else:
-        # silent / bgm 模式下确保移除可能残留的音频字段
+        # silent / bgm 模式下确保移除可能残留的音频与包络字段；若配置了无旁白字幕则生成按时长均分的时间轴
         for slide in slides:
             slide.pop("audioSrc", None)
+            slide.pop("audioEnvelope", None)
+            if slide.get("narration") and bool(audio_cfg.get("showCaptions", False)):
+                slide["captionCues"] = _build_caption_cues(
+                    str(slide.get("narration") or ""),
+                    max(1.5, float(slide.get("durationSec") or 3.5) - 0.5),
+                    None,
+                )
+            else:
+                slide.pop("captionCues", None)
 
-    # 2. 若需要 BGM（bgm / full），解析内置或自定义音乐并写入音量与闪避参数
+    # 2. 解析动作点位 SFX 音效轨（silent 模式下保持纯静音，其余模式自动支持内置/自定义 SFX 混音）
+    auto_sfx = bool(audio_cfg.get("autoSfx", False))
+    sfx_volume_scale = float(audio_cfg.get("sfxVolume", 1.0))
+    total_sfx_count = 0
+    if mode != "silent" and sfx_volume_scale > 0:
+        for idx, slide in enumerate(slides):
+            tracks = resolve_slide_sfx_tracks(
+                slide,
+                idx,
+                spec_path.parent,
+                temp_audio_dir,
+                job_id,
+                auto_sfx=auto_sfx,
+                sfx_volume_scale=sfx_volume_scale,
+            )
+            if tracks:
+                slide["sfxTracks"] = tracks
+                total_sfx_count += len(tracks)
+            else:
+                slide.pop("sfxTracks", None)
+    else:
+        for slide in slides:
+            slide.pop("sfxTracks", None)
+
+    # 3. 若需要 BGM（bgm / full），解析内置或自定义音乐并写入音量、闪避与动态字幕风格参数
     bgm_src = ""
     if mode in ("bgm", "full"):
         bgm_src = _resolve_bgm_file(str(audio_cfg.get("bgm") or "tech-pulse.mp3"), spec_path.parent, temp_audio_dir, job_id)
+
+    theme_name = str(resolved.get("theme") or "").strip().lower()
+    default_caption_style = "handwritten" if theme_name in ("whiteboard_sketch", "chalkboard_dark") else "karaoke"
+    caption_style = str(audio_cfg.get("captionStyle") or default_caption_style).strip().lower()
+    if caption_style not in VALID_CAPTION_STYLES:
+        raise ValueError(f"不支持的 captionStyle '{caption_style}'，可选：{VALID_CAPTION_STYLES}")
 
     resolved["audioResolved"] = {
         "mode": mode,
@@ -346,6 +982,7 @@ def prepare_audio_props(
         "bgmDuckVolume": float(audio_cfg.get("bgmDuckVolume", 0.13)),
         "voiceVolume": float(audio_cfg.get("voiceVolume", 1.0)),
         "showCaptions": bool(audio_cfg.get("showCaptions", mode in ("voiceover", "full"))),
+        "captionStyle": caption_style,
     }
     resolved["slides"] = slides
     total_dur = round(sum(float(s.get("durationSec", 3.5)) for s in slides), 2)
@@ -359,4 +996,5 @@ def prepare_audio_props(
         voice_clips=voice_clips,
         bgm_src=bgm_src,
         image_clips=image_clips,
+        sfx_count=total_sfx_count,
     )

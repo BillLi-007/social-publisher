@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1200" width="900" height="1200">
+  <defs>
+    <linearGradient id="coatGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="55%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <linearGradient id="scarfGrad" x1="0" y1="0" x2="1" y2="0.4">
+      <stop offset="0%" stop-color="#EF4444"/>
+      <stop offset="60%" stop-color="#F97316"/>
+      <stop offset="100%" stop-color="#DC2626"/>
+    </linearGradient>
+    <linearGradient id="visorGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="50%" stop-color="#A855F7"/>
+      <stop offset="100%" stop-color="#F43F5E"/>
+    </linearGradient>
+    <radialGradient id="orbGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="35%" stop-color="#38BDF8"/>
+      <stop offset="70%" stop-color="#6366F1" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#6366F1" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- 飘扬热血红围巾后端（漫画强动态剪影） -->
+  <path d="M470,415 C610,360 735,395 860,320 C820,420 735,485 570,515 Z"
+        fill="url(#scarfGrad)" stroke="#09090B" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M510,455 C645,445 740,490 835,455 C765,535 660,555 520,535 Z"
+        fill="#B91C1C" stroke="#09090B" stroke-width="9" stroke-linejoin="round"/>
+
+  <!-- 黑色机能风大衣与宽肩披风 -->
+  <path d="M235,515 C280,450 355,425 450,425 C545,425 615,455 665,525 L735,1160 L155,1160 Z"
+        fill="url(#coatGrad)" stroke="#09090B" stroke-width="12" stroke-linejoin="round"/>
+  <!-- 衣服霓虹边饰线 -->
+  <path d="M310,510 L255,1140" stroke="#38BDF8" stroke-width="7" stroke-linecap="round"/>
+  <path d="M590,510 L645,1140" stroke="#38BDF8" stroke-width="7" stroke-linecap="round"/>
+  <path d="M450,495 L450,1150" stroke="#334155" stroke-width="6"/>
+
+  <!-- 内搭高领与胸口核心徽章 -->
+  <polygon points="365,455 535,455 495,780 405,780" fill="#1E1B4B" stroke="#09090B" stroke-width="8"/>
+  <polygon points="450,555 490,615 450,675 410,615" fill="#38BDF8" stroke="#09090B" stroke-width="7"/>
+  <polygon points="450,582 470,615 450,648 430,615" fill="#FFFFFF"/>
+
+  <!-- 头部与动漫刺猬短发 -->
+  <path d="M315,245 C325,135 420,95 515,125 C585,148 615,210 600,295 L575,395 C555,445 505,475 450,475 C395,475 345,445 328,392 Z"
+        fill="#FDE6D8" stroke="#09090B" stroke-width="11" stroke-linejoin="round"/>
+  <!-- 锋利动漫发型剪影 -->
+  <path d="M292,285 C270,185 335,100 445,88 C550,76 635,140 628,255 L605,315 L578,242 L535,280 L512,215 L445,275 L412,212 L345,278 Z"
+        fill="#0F172A" stroke="#09090B" stroke-width="10" stroke-linejoin="round"/>
+  <!-- 头发高光折线 -->
+  <path d="M365,165 L425,142 L475,165 L535,148" fill="none" stroke="#38BDF8" stroke-width="7" stroke-linecap="round"/>
+
+  <!-- 赛博发光护目镜 -->
+  <path d="M332,272 L568,272 L552,338 C510,352 390,352 348,338 Z"
+        fill="url(#visorGrad)" stroke="#09090B" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M362,292 L430,292 L416,314 L354,314 Z" fill="#FFFFFF" opacity="0.85"/>
+  <path d="M470,292 L540,292 L528,314 L462,314 Z" fill="#FFFFFF" opacity="0.45"/>
+
+  <!-- 自信上扬嘴角 -->
+  <path d="M422,398 Q458,418 492,392" fill="none" stroke="#09090B" stroke-width="8" stroke-linecap="round"/>
+
+  <!-- 颈部热血围巾结 -->
+  <path d="M325,435 Q450,485 575,435 L560,515 Q450,552 340,515 Z"
+        fill="url(#scarfGrad)" stroke="#09090B" stroke-width="10" stroke-linejoin="round"/>
+
+  <!-- 右手抬起托举全息 AI 核心球 -->
+  <path d="M245,620 L165,785 L295,840 L345,725" fill="#0F172A" stroke="#09090B" stroke-width="11" stroke-linejoin="round"/>
+  <circle cx="240" cy="645" r="145" fill="url(#orbGlow)"/>
+  <circle cx="240" cy="645" r="56" fill="none" stroke="#38BDF8" stroke-width="6" stroke-dasharray="14 8"/>
+  <circle cx="240" cy="645" r="30" fill="#E0F2FE" stroke="#09090B" stroke-width="5"/>
+  <text x="240" y="655" text-anchor="middle" font-family="Arial Black, sans-serif" font-size="24" font-weight="900" fill="#0F172A">AI</text>
+</svg>

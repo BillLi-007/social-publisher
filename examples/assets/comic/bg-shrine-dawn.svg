@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1440" width="1080" height="1440">
+  <defs>
+    <linearGradient id="dawnSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1E1B4B"/>
+      <stop offset="35%" stop-color="#7C2D12"/>
+      <stop offset="68%" stop-color="#F97316"/>
+      <stop offset="100%" stop-color="#FEF08A"/>
+    </linearGradient>
+    <radialGradient id="sunGlow" cx="50%" cy="62%" r="48%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.95"/>
+      <stop offset="32%" stop-color="#FDE047" stop-opacity="0.75"/>
+      <stop offset="70%" stop-color="#FB923C" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#F97316" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1080" height="1440" fill="url(#dawnSky)"/>
+  <rect width="1080" height="1440" fill="url(#sunGlow)"/>
+
+  <!-- 破晓巨型朝阳 -->
+  <circle cx="540" cy="860" r="240" fill="#FEF9C3" opacity="0.92"/>
+  <circle cx="540" cy="860" r="300" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-opacity="0.45"/>
+
+  <!-- 动漫风霞光云带 -->
+  <g fill="#FFF7ED" opacity="0.34">
+    <ellipse cx="220" cy="480" rx="260" ry="38"/>
+    <ellipse cx="830" cy="390" rx="280" ry="42"/>
+    <ellipse cx="780" cy="640" rx="220" ry="28"/>
+    <ellipse cx="260" cy="700" rx="210" ry="26"/>
+  </g>
+
+  <!-- 远山剪影 -->
+  <path d="M0,1040 L210,890 L440,990 L690,875 L915,965 L1080,895 L1080,1440 L0,1440 Z" fill="#311042" opacity="0.78"/>
+  <!-- 天台护栏剪影 -->
+  <rect x="0" y="1140" width="1080" height="300" fill="#09090B"/>
+  <line x1="0" y1="1060" x2="1080" y2="1060" stroke="#09090B" stroke-width="14"/>
+  <g stroke="#09090B" stroke-width="10">
+    <line x1="90" y1="1060" x2="90" y2="1145"/>
+    <line x1="270" y1="1060" x2="270" y2="1145"/>
+    <line x1="450" y1="1060" x2="450" y2="1145"/>
+    <line x1="630" y1="1060" x2="630" y2="1145"/>
+    <line x1="810" y1="1060" x2="810" y2="1145"/>
+    <line x1="990" y1="1060" x2="990" y2="1145"/>
+  </g>
+</svg>
