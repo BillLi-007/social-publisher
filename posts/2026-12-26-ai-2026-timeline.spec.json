@@ -1,0 +1,328 @@
+{
+  "title": "2分钟看透！2026中外AI神仙打架史",
+  "tags": ["人工智能", "大模型", "AIAgent", "AI编程", "DeepSeek", "GPT6", "ClaudeCode", "效率神器"],
+  "content": "如果说去年 AI 还在卷“聊天补代码”，2026 年直接掀了桌子——AI 正式长出手脚，替人类干活了！🔥\n\n从开年开源“小龙虾” OpenClaw 掀翻桌面，到海外 Antigravity 2.0、Claude Code/Cowork、Codex、Cursor、Kiro，以及国内阿里 Qwen Code/QoderWork、字节 Trae/豆包工作、腾讯 CodeBuddy/WorkBuddy、智谱 AutoGLM、DeepSeek CUA 全面开卷，月月都是王炸！\n\n把 2026 年 1–12 月主流大厂大事件与各家 Agent 工具浓缩成 8 页干货，建议收藏👇\n\n⚡ 2026 全年三大主线\n1️⃣ 旗舰集体换代：海外 GPT-6.3、Claude 5.6、Gemini 4 交锋；国内 DeepSeek-V4.1、Qwen4-Max、豆包 2.1/Seedance 2.6、GLM-5.4、Kimi K3 正面硬刚。\n2️⃣ Agent 全线接管工作流：编程 CLI/IDE 与桌面办公智能体齐发，彻底告别“只动嘴不动手”。\n3️⃣ 百万窗口普惠：1M 上下文成标配，稀疏 MoE 与国产算力把推理打成普惠价。\n\n📑 8 页干货导览（右滑收藏）\n▫️图2-5｜2026 Q1–Q4 逐月大事件（1–12 月）\n▫️图6｜中外 12 大厂王牌大模型速查\n▫️图7｜中外大厂 Agent 工具全景速查表\n▫️图8｜2026 四大拐点 & 2027 趋势预判\n\n📌 聚焦 2026 主流大厂公开发布的核心模型与 Agent 工具，欢迎补充！你主力用哪家？评论区聊爆👇\n\n#2026AI大事件 #AIAgent #AI编程 #大模型 #ClaudeCode #DeepSeek #GPT6 #效率神器",
+  "theme": "cyber_tech",
+  "cards": [
+    {
+      "type": "cover",
+      "filename": "01-cover.png",
+      "pill": "2026 ANNUAL AI & AGENT TIMELINE",
+      "kicker": "主流大厂精选 · 大模型换代 / 全系 Agent 工具 / 多模态王炸",
+      "title_line1": "2026 中外 AI",
+      "title_line2": "大模型 & Agent 盘点",
+      "subtitle": "1–12 月时间轴 + 模型速查 + 各家 Agent 工具全景表\n一图看透从“聊天对话”到“全系 Agent 接管电脑”的狂飙之年",
+      "chips": [
+        "OpenAI · Anthropic · Google · 微软 · AWS · Meta · Cursor · OpenClaw",
+        "DeepSeek · 阿里千问 · 字节豆包 · 腾讯混元 · 智谱 · Kimi · 百度"
+      ],
+      "grid": [
+        {
+          "label": "Q1",
+          "badge": "1–3 月",
+          "theme": "全民养虾 · 港股双雄",
+          "lines": ["OpenClaw 爆火 · Claude Cowork", "智谱/MiniMax 上市 · Seedance 2.0", "GLM-5 · Qwen3.5 · 豆包 2.0 · GPT-5.4"]
+        },
+        {
+          "label": "Q2",
+          "badge": "4–6 月",
+          "theme": "百万开源 · IDE 升级",
+          "lines": ["DeepSeek-V4 开源 1M 上下文", "Google I/O 发 Antigravity 2.0", "Claude 5 率先跨代 · 豆包专业版"]
+        },
+        {
+          "label": "Q3",
+          "badge": "7–9 月",
+          "theme": "GPT-6 核爆 · 办公会战",
+          "lines": ["Kimi K3 2.8T · Claude Opus 5", "DeepSeek V4-Pro / V4.1-Flash", "GPT-6 & Agents API · 豆包工作 · Muse"]
+        },
+        {
+          "label": "Q4",
+          "badge": "10–12 月",
+          "theme": "全线换代 · CUA 控屏",
+          "lines": ["Gemini 4 全系 · Qwen4-Max 2.4T", "腾讯 WorkBuddy · Manus 2.0", "GPT-6.3 · Claude 5.6 · DeepSeek CUA"]
+        }
+      ],
+      "footer_left": "8 页高密度干货 · 含模型 + 各家 Agent 工具全景表",
+      "footer_right": "右滑看 1–12 月时间轴 →"
+    },
+    {
+      "type": "timeline",
+      "filename": "02-q1.png",
+      "accent": "red",
+      "badge": "Q1",
+      "heading": "2026 年 1–3 月",
+      "subtitle": "开年即核爆：开源 Agent 掀翻桌面，港股大模型连敲钟",
+      "sections": [
+        {
+          "code": "01",
+          "label": "1 月",
+          "subtitle": "全民“养虾”引爆 Agent 热潮，中国大模型迎 IPO 元年",
+          "items": [
+            { "tone": "intl", "badge": "海外", "title": "OpenClaw", "category": "开源Agent", "date": "1月", "desc": "开源本地智能体“小龙虾”爆火，聊天软件直接发指令操控电脑，周下载破百万" },
+            { "tone": "cn", "badge": "国内", "title": "智谱 / MiniMax", "category": "上市", "date": "1.08–09", "desc": "接连登陆港交所（02513.HK / 00100.HK），引爆全球独立通用大模型资本化浪潮" },
+            { "tone": "intl", "badge": "海外", "title": "Anthropic / Google", "category": "Agent+世界", "date": "1月", "desc": "Anthropic 推办公智能体 Claude Cowork；Google 推出交互世界模型 Project Genie" }
+          ]
+        },
+        {
+          "code": "02",
+          "label": "2 月",
+          "subtitle": "春节档国产模型集体亮剑，视频与百万上下文齐飙",
+          "items": [
+            { "tone": "cn", "badge": "国内", "title": "字节 / 智谱", "category": "视频+模型", "date": "2.11–14", "desc": "智谱发 744B 全昇腾训练 GLM-5；字节发 Seedance 2.0 音画视频与豆包 Seed 2.0" },
+            { "tone": "cn", "badge": "国内", "title": "阿里千问", "category": "开源模型", "date": "2月", "desc": "开源巨量稀疏架构 Qwen3.5-397B-A17B，仅 17B 激活参数刷新开源基准新高" },
+            { "tone": "intl", "badge": "海外", "title": "Anthropic / Google", "category": "模型", "date": "2.05–19", "desc": "Anthropic 发百万上下文 Claude 4.6（Opus/Sonnet）；Google 发 Gemini 3.1 Pro" }
+          ]
+        },
+        {
+          "code": "03",
+          "label": "3 月",
+          "subtitle": "大厂品牌收拢冲刺闭环，Agent 安全警钟拉响",
+          "items": [
+            { "tone": "intl", "badge": "海外", "title": "OpenAI", "category": "模型", "date": "3.05", "desc": "向开发者 API 推送 GPT-5.4，长程推理与多工具链路调用稳定性大幅跃升" },
+            { "tone": "cn", "badge": "国内", "title": "阿里巴巴", "category": "品牌战略", "date": "3月", "desc": "结束“通义/千问”双轨制，全线统一为「千问（Qwen）」，加速 Qwen Code 迭代" },
+            { "tone": "intl", "badge": "全球", "title": "Agent 安全治理", "category": "行业拐点", "date": "3月", "desc": "桌面 Agent 越权读隐私与提示注入频发，各大厂商紧急补齐沙箱权限隔离" }
+          ]
+        }
+      ],
+      "footer_left": "Q1 主线：桌面个人 Agent 破圈，春节档中美顶级模型高频亮剑",
+      "footer_right": "右滑看 Q2（4–6月）→"
+    },
+    {
+      "type": "timeline",
+      "filename": "03-q2.png",
+      "accent": "blue",
+      "badge": "Q2",
+      "heading": "2026 年 4–6 月",
+      "subtitle": "DeepSeek-V4 开源破冰，Agent 平台与 5 代模型抢跑",
+      "sections": [
+        {
+          "code": "04",
+          "label": "4 月",
+          "subtitle": "1.6T 开源核弹来袭，Agent 框架走向工程化编排",
+          "items": [
+            { "tone": "cn", "badge": "国内", "title": "DeepSeek", "category": "开源模型", "date": "4.23", "desc": "MIT 开源 DeepSeek-V4 Preview（1.6T MoE），普惠 1M 上下文并原生适配主流 Agent" },
+            { "tone": "cn", "badge": "国内", "title": "智谱 / 腾讯", "category": "模型", "date": "4月", "desc": "智谱发布长程自主执行版 GLM-5.1；腾讯混元发布新一代旗舰 Hy3 预览版" },
+            { "tone": "intl", "badge": "海外", "title": "OpenClaw", "category": "Agent框架", "date": "4月", "desc": "升级 TaskFlow 编排层与异步强化学习框架，个人智能体迈向稳定任务流" }
+          ]
+        },
+        {
+          "code": "05",
+          "label": "5 月",
+          "subtitle": "Google I/O 推 Antigravity 2.0，国产算力协同把价格打穿",
+          "items": [
+            { "tone": "intl", "badge": "海外", "title": "Google I/O", "category": "Agent+模型", "date": "5.19–20", "desc": "重磅发 Antigravity 2.0 多代理开发平台，同步推 Gemini 3.5 Flash 与 Gemini Omni" },
+            { "tone": "intl", "badge": "海外", "title": "Meta", "category": "AI产品", "date": "5.20", "desc": "面向全球商家发布 AI Business Assistant，自然语言接管广告投放与运营" },
+            { "tone": "cn", "badge": "国内", "title": "国产算力与API", "category": "生态爆发", "date": "5月", "desc": "百万上下文推理价格击穿地板；国产新一代算力芯片批量交付补齐底座" }
+          ]
+        },
+        {
+          "code": "06",
+          "label": "6 月",
+          "subtitle": "Claude 5 率先换代，国内旗舰开启付费与合规新阶段",
+          "items": [
+            { "tone": "intl", "badge": "海外", "title": "Anthropic", "category": "模型", "date": "6.09 / 30", "desc": "率先迈入 5 代！连发 Claude Fable 5、Mythos 5 与主力编码模型 Sonnet 5" },
+            { "tone": "cn", "badge": "国内", "title": "字节 / 智谱", "category": "模型+产品", "date": "6.16–24", "desc": "智谱发 1M 无损上下文 GLM-5.2；字节推豆包 Seed 2.1 Pro 并上线付费专业版" },
+            { "tone": "cn", "badge": "全球", "title": "智能体规范出台", "category": "合规", "date": "6月", "desc": "国内外密集立规，要求自主办事 Agent 必须满足“可控、可审计、可追责”" }
+          ]
+        }
+      ],
+      "footer_left": "Q2 主线：DeepSeek V4 掀翻成本底线，多代理 IDE 与 Claude 5 抢跑",
+      "footer_right": "右滑看 Q3（7–9月）→"
+    },
+    {
+      "type": "timeline",
+      "filename": "04-q3.png",
+      "accent": "purple",
+      "badge": "Q3",
+      "heading": "2026 年 7–9 月",
+      "subtitle": "GPT-6 震撼登场，2.8T 万亿模型与大厂办公 Agent 激战",
+      "sections": [
+        {
+          "code": "07",
+          "label": "7 月",
+          "subtitle": "2.8 万亿原生视觉亮相，4K 音画视频全面升级",
+          "items": [
+            { "tone": "cn", "badge": "国内", "title": "月之暗面 / 腾讯", "category": "模型", "date": "7.06–16", "desc": "腾讯混元 Hy3 正式发布；Kimi 亮出 2.8 万亿参数原生视觉旗舰 Kimi K3（1M 窗口）" },
+            { "tone": "intl", "badge": "海外", "title": "Anthropic", "category": "模型", "date": "7.24", "desc": "推出重磅旗舰 Claude Opus 5，将超长程软件架构与复杂代码能力再拔新高" },
+            { "tone": "cn", "badge": "国内", "title": "DeepSeek / 字节", "category": "开源+视频", "date": "7.31", "desc": "DeepSeek 开源轻量版 V4-Flash；字节发布 Seedance 2.5，支持 4K 30 秒音画同步" }
+          ]
+        },
+        {
+          "code": "08",
+          "label": "8 月",
+          "subtitle": "迭代周期缩至月级，动态思考力度成新标配",
+          "items": [
+            { "tone": "cn", "badge": "国内", "title": "DeepSeek", "category": "模型", "date": "8.13", "desc": "DeepSeek-V4-Pro 正式版 GA，支持 1M 上下文与低/高/最大三档思考力度调节" },
+            { "tone": "cn", "badge": "国内", "title": "智谱 / 阿里", "category": "模型", "date": "8月", "desc": "智谱推 GLM-5.3 强化安全漏洞检测；阿里释出 Qwen3.8 矩阵及 Qwen4 架构前瞻" },
+            { "tone": "cn", "badge": "国内", "title": "腾讯", "category": "模型", "date": "8月", "desc": "混元快速迭代至 Hy4 预览版，深度融合微信、元宝与办公协作任务流" }
+          ]
+        },
+        {
+          "code": "09",
+          "label": "9 月",
+          "subtitle": "GPT-6 携 Agents API 核爆，中美办公 Agent 正面交锋",
+          "items": [
+            { "tone": "intl", "badge": "海外", "title": "OpenAI", "category": "模型+API", "date": "9.03–29", "desc": "连丢王炸：GPT-6 Astra、编程主力 Sol/Luna、GPT-6.1 Sol 及 DevDay Agents API" },
+            { "tone": "intl", "badge": "海外", "title": "Anthropic / Meta", "category": "模型+Agent", "date": "9月", "desc": "Claude 5.5 降价 20% 且 Cowork 与对话合一；Meta 推跨端个人 Agent「Muse」" },
+            { "tone": "cn", "badge": "国内", "title": "DeepSeek / 字节", "category": "模型+Agent", "date": "9.10–15", "desc": "DeepSeek V4.1-Flash 革新架构压榨显存；字节联手飞书发布企业级「豆包工作」" }
+          ]
+        }
+      ],
+      "footer_left": "Q3 主线：GPT-6 引领旗舰换代潮，企业级与个人 Agent 全面开花",
+      "footer_right": "右滑看 Q4（10–12月）→"
+    },
+    {
+      "type": "timeline",
+      "filename": "05-q4.png",
+      "accent": "green",
+      "badge": "Q4",
+      "heading": "2026 年 10–12 月",
+      "subtitle": "Gemini 4 & Qwen4 换代，CUA 自主控电脑巅峰收官",
+      "sections": [
+        {
+          "code": "10",
+          "label": "10 月",
+          "subtitle": "Gemini 4 启幕，云端沙箱与桌面办公 Agent 全面升级",
+          "items": [
+            { "tone": "intl", "badge": "海外", "title": "Google", "category": "模型", "date": "10.13", "desc": "首发 Gemini 4 Argon，拉响 Gemini 4 全代际换代序幕，聚焦高性价比企业 Agent" },
+            { "tone": "intl", "badge": "海外", "title": "OpenAI / Anthropic", "category": "Agent+模型", "date": "10月", "desc": "OpenAI 推控机版 GPT-6.1 Terra；Claude Cowork 迁入云端沙箱并推 Haiku 5.5" },
+            { "tone": "cn", "badge": "国内", "title": "DeepSeek / 腾讯", "category": "API+Agent", "date": "10月", "desc": "DeepSeek 开放自研 Search API；腾讯官宣混元 Hy4 与桌面智能体 WorkBuddy 升级" }
+          ]
+        },
+        {
+          "code": "11",
+          "label": "11 月",
+          "subtitle": "2.4T Qwen4-Max 震撼问世，Gemini 4 全家族井喷",
+          "items": [
+            { "tone": "cn", "badge": "国内", "title": "阿里 / Kimi / 智谱", "category": "模型", "date": "11月", "desc": "阿里发 2.4 万亿 MoE Qwen4-Max（11.16）；Kimi 发 K3.1 Pro；智谱推循环架构 GLM-5.4" },
+            { "tone": "intl", "badge": "海外", "title": "Google / OpenAI", "category": "模型", "date": "11月", "desc": "Google 密集发布 Gemini 4 Hydrogen/Carbon/Neon；OpenAI 迭代 GPT-6.2 Astra/Sol" },
+            { "tone": "intl", "badge": "海外", "title": "Anthropic / Manus", "category": "资本+Agent", "date": "11月", "desc": "Anthropic 发 Fable 5.2 并递交 IPO S-1；Manus 2.0 携云电脑与独立代理身份回归" }
+          ]
+        },
+        {
+          "code": "12",
+          "label": "12 月",
+          "subtitle": "GPT-6.3 与 Claude 5.6 压轴，自主控电脑时代降临",
+          "items": [
+            { "tone": "intl", "badge": "海外", "title": "OpenAI / Anthropic", "category": "年终王炸", "date": "12.11–21", "desc": "GPT-6.3 Astra（原生音视频）与全双工 Live-1.2 登场；Claude Opus/Sonnet 5.6 压轴" },
+            { "tone": "intl", "badge": "海外", "title": "Google", "category": "全模态", "date": "12月", "desc": "连发 Gemini Live Duplex 1 双工对话、Nano Banana 3 生图与高速 Agent 版 Helium" },
+            { "tone": "cn", "badge": "国内", "title": "DeepSeek / 阿里 / 字节", "category": "CUA+开源", "date": "12月", "desc": "DeepSeek V4.1 强化 CUA 后台自主控电脑；阿里开源 Qwen4-35B；字节发 Seedance 2.6" }
+          ]
+        }
+      ],
+      "footer_left": "Q4 主线：全双工实时视听 + 自主读屏控电脑，开启 Agent 操作系统时代",
+      "footer_right": "右滑看【12大厂模型速查】→"
+    },
+    {
+      "type": "matrix",
+      "filename": "06-giants-matrix.png",
+      "badge": "MODELS",
+      "heading": "2026 中外大厂王牌大模型全景速查",
+      "subtitle": "一图看清 12 家主流玩家截至年底的最强模型底牌与核心优势",
+      "columns": [
+        {
+          "tone": "intl",
+          "title": "海外 6 大主流模型",
+          "subtitle": "前沿闭源 · 实时双工 · 长程推理",
+          "items": [
+            { "name": "OpenAI", "meta": "GPT-6.3 / Live", "desc": "Astra 旗舰支持原生音视频+1M 窗口，Live-1.2 全双工对话与 Sol/Terra 分工明确。" },
+            { "name": "Anthropic", "meta": "Claude 5.6", "desc": "Opus/Sonnet 5.6 稳居复杂软件架构与编程口碑第一，并已递交 IPO S-1 文件。" },
+            { "name": "Google", "meta": "Gemini 4 全系", "desc": "Argon/Carbon/Helium 降维打击价格，叠加 Live Duplex 1 与 Nano Banana 3 生图。" },
+            { "name": "xAI", "meta": "Grok 4.7", "desc": "依托超算集群紧追第一梯队，主打实时信息检索与高强度逻辑数学推理。" },
+            { "name": "Meta", "meta": "多模态 / 商业", "desc": "聚焦端侧与跨应用个人智能体底座，以及全球商业投放自动化大模型矩阵。" },
+            { "name": "Google 世界模型", "meta": "Project Genie", "desc": "支持实时生成可交互虚拟世界并自由漫游，开辟多模态仿真与具身训练新范式。" }
+          ]
+        },
+        {
+          "tone": "cn",
+          "title": "国内 6 大主流模型",
+          "subtitle": "开源平权 · 极低成本 · 视听领跑",
+          "items": [
+            { "name": "DeepSeek", "meta": "V4.1 / CUA", "desc": "MIT 开源 1.6T MoE 击穿 1M 上下文成本，12 月 V4.1 强化 CUA 后台控电脑能力。" },
+            { "name": "阿里千问", "meta": "Qwen4-Max", "desc": "品牌全线统一，2.4T 旗舰+开源 Qwen4-35B 双轮驱动，领跑企业级与开源生态。" },
+            { "name": "字节豆包", "meta": "Seed 2.1 / 2.6", "desc": "国民级 C 端流量霸主，Seedance 2.6 支持 4K 原生音画同步与 50 文件多模态参考。" },
+            { "name": "智谱 AI", "meta": "GLM-5.4 / IPO", "desc": "率先登陆港交所，全年 5 连发并验证全昇腾训练，循环架构与安全能力突出。" },
+            { "name": "月之暗面 Kimi", "meta": "Kimi K3.2", "desc": "2.8 万亿原生视觉与 1M 上下文深耕深度研究、金融建模与超大型代码仓分析。" },
+            { "name": "腾讯混元", "meta": "Hy4 / 元宝", "desc": "Hy3 到 Hy4 快速跨代，主打“混元+多模型协同”无感融入微信与企业生态。" }
+          ]
+        }
+      ],
+      "footer_left": "模型格局：海外卷前沿闭源与实时双工，国内靠开源+低成本反超",
+      "footer_right": "右滑看【各家 Agent 工具表】→"
+    },
+    {
+      "type": "matrix",
+      "filename": "07-agents-matrix.png",
+      "badge": "AGENTS",
+      "heading": "2026 中外大厂 Agent 工具全景速查",
+      "subtitle": "一图集齐各家编程 CLI/IDE、桌面控屏 CUA 与企业办公王牌智能体",
+      "columns": [
+        {
+          "tone": "intl",
+          "title": "海外主流 Agent 矩阵",
+          "subtitle": "CLI · IDE · 桌面/云",
+          "items": [
+            { "name": "Anthropic", "meta": "Code / Cowork", "desc": "Claude Code 终端编程标杆（MCP+子代理）；Cowork 与对话合一并入云沙箱协作文档。" },
+            { "name": "OpenAI", "meta": "Codex / API", "desc": "开源 Codex CLI + 云沙箱异步跑测提 PR；官方 Agents API 赋能企业长程编排。" },
+            { "name": "Google", "meta": "Antigravity", "desc": "Antigravity 2.0（桌面+IDE+agy CLI），支持多子代理并行、Worktree 隔离与多模型路由。" },
+            { "name": "Cursor / 微软", "meta": "IDE / Copilot", "desc": "Cursor 支持 UI 内多后台 Agent 并行；GitHub Copilot Agent 自动领 Issue 写码提 PR。" },
+            { "name": "AWS", "meta": "Kiro 规格IDE", "desc": "亚马逊 Spec 规格驱动开发标杆，先产出需求/设计清单审核再编码，深度集成 Bedrock。" },
+            { "name": "OpenClaw / Meta", "meta": "小龙虾 / Muse", "desc": "OpenClaw 称霸本地控机；Meta 发跨端 Muse；Manus 2.0 升级云电脑与独立代理身份。" }
+          ]
+        },
+        {
+          "tone": "cn",
+          "title": "国内主流 Agent 矩阵",
+          "subtitle": "编程 · 办公 · 控屏",
+          "items": [
+            { "name": "阿里巴巴", "meta": "Qwen / Qoder", "desc": "Qwen Code 迭代至 v0.30+ 支持 Web Shell 与群推送；Qoder/QoderWork 打通钉钉办公。" },
+            { "name": "字节跳动", "meta": "Trae / 豆包", "desc": "Trae 推移动端与后台构建；飞书联手发「豆包工作」；扣子（Coze）领跑零代码工作流。" },
+            { "name": "腾讯", "meta": "双 Buddy", "desc": "CodeBuddy 深耕研发安全与仓库检索；WorkBuddy 爆火桌面办公，内置多行业专家模板。" },
+            { "name": "DeepSeek", "meta": "V4.1 CUA", "desc": "开放 Search API + 后台自主读屏控电脑，成 Claude Code/OpenClaw 最热高性价比底座。" },
+            { "name": "智谱 AI", "meta": "AutoGLM", "desc": "跨手机、浏览器与桌面执行型 Agent，实现自主订票、填表、调研与长程操作闭环。" },
+            { "name": "百度 / Kimi", "meta": "快码 / Kimi", "desc": "文心快码（Comate）深耕企业专有栈研发；Kimi Work 专攻海量合同与长任务并行。" }
+          ]
+        }
+      ],
+      "footer_left": "Agent 共识：CLI 终端 + Agent IDE + 桌面办公工作台成为大厂三大入口",
+      "footer_right": "右滑看【4大行业拐点】→"
+    },
+    {
+      "type": "list",
+      "filename": "08-trends-2026.png",
+      "accent": "indigo",
+      "badge": "INSIGHT",
+      "heading": "看懂 2026 这 4 个拐点，明年不掉队",
+      "subtitle": "抛开密集版本号，真正改变每个普通人与开发者的底层剧变",
+      "items": [
+        {
+          "num": "01",
+          "title": "AI 彻底告别“对话框”，全面进入控屏干活时代",
+          "tag": "Agent 爆发",
+          "desc": "年初 OpenClaw 让普通人用聊天软件指挥电脑，年底 Claude Cowork、WorkBuddy、豆包工作、Antigravity 与 DeepSeek CUA 让自主交付成为日常标配。"
+        },
+        {
+          "num": "02",
+          "title": "迭代周期缩到“按周算”，1M 窗口与低价成底线",
+          "tag": "成本坍塌",
+          "desc": "从半年一更变成月月大更！稀疏 MoE 架构 + 推理力度按需调节 + 国产算力放量，百万上下文不再是奢侈品，纯参数内卷彻底终结。"
+        },
+        {
+          "num": "03",
+          "title": "原生音画同步与全双工交互，内容生产力重构",
+          "tag": "多模态跃迁",
+          "desc": "字节 Seedance 2.0→2.6、Google Gemini Omni/Live Duplex 1 与 GPT-Live-1.2 让视频生成自带电影级声画，语音交互实现真人级随时打断。"
+        },
+        {
+          "num": "04",
+          "title": "资本大考与安全护栏双落地，下半场拼真实 ROI",
+          "tag": "商业分水岭",
+          "desc": "智谱、MiniMax 港股上市，Anthropic 递交 S-1；同时各国为自主 Agent 划定审计红线，纯讲故事的时代落幕，谁能替用户省钱提效谁赢。"
+        }
+      ],
+      "callout": "🔮 2027 预判：个人将普遍拥有 24 小时在线的“数字员工集群”，竞争核心不再是谁会写提示词，而是谁能设计出可控、可复用的自动化工作流！",
+      "footer_left": "整理不易 · 欢迎点赞收藏转发给关注 AI 的朋友",
+      "footer_right": "评论区晒出你的主力 AI & Agent 👇"
+    }
+  ]
+}

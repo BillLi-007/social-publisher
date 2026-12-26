@@ -1,0 +1,228 @@
+{
+  "mode": "video",
+  "theme": "editorial_light",
+  "title": "40秒看懂AI Agent协作流！",
+  "content": "为什么同样用 AI，有人 10 分钟出成片，有人还在反复改提示词？\n\n一条融合「插画绘本运镜 + 扁平矢量 MG 科普动画」的短视频，拆解 AI Agent 自动化工作流的 3 个关键环节、传统方式对比与实测提效数据。\n\n你最想把哪一类重复工作交给 AI 自动跑？评论区聊聊～\n\n#AIAgent #效率神器 #科普动画 #工作流自动化 #AI实战",
+  "video": {
+    "composition": "XhsDeck34"
+  },
+  "audio": {
+    "mode": "full",
+    "voice": "zh-CN-XiaoxiaoNeural",
+    "rate": "+8%",
+    "bgm": "tech-pulse.mp3",
+    "bgmVolume": 0.28,
+    "bgmDuckVolume": 0.12,
+    "showCaptions": true
+  },
+  "platforms": {
+    "douyin": {
+      "title": "40秒看懂AI Agent工作流！插画加MG动效讲透提效秘诀",
+      "composition": "XhsDeck916",
+      "audio_mode": "voiceover"
+    }
+  },
+  "brand": "ILLUSTRATION & MG MOTION",
+  "slides": [
+    {
+      "kind": "cover",
+      "tag": "插画 + MG 科普视频",
+      "icon": "spark",
+      "image": "assets/twilight-studio.jpg",
+      "motion": "zoom_in",
+      "title": "AI Agent\n高效协作全拆解",
+      "subtitle": "从单次对话到全自动工作流，40 秒看懂核心差异",
+      "accent": "#2563EB",
+      "narration": "同样都在用人工智能，为什么有人十分钟就能交付整套方案？四十秒带你拆解智能体协作流。",
+      "footer": "支持小红书 3:4 & 抖音 9:16 双画幅渲染",
+      "durationSec": 3.0
+    },
+    {
+      "kind": "illustration",
+      "layout": "split",
+      "motion": "ken_burns",
+      "transition": "slide_up",
+      "tag": "SCENE 01 · 插画绘本分镜",
+      "image": "assets/desk-ai-collab.jpg",
+      "title": "把 AI 当团队，而不是搜索框",
+      "subtitle": "拆清角色与标准流程，单人也能跑出小型工作室产出",
+      "summary": "核心转变：从「逐句手工提问」升级为「结构化声明式任务」",
+      "points": [
+        "事实检索与结构规划由专用节点完成",
+        "渲染、预检、跨平台分发全部自动化衔接"
+      ],
+      "accent": "#4F46E5",
+      "narration": "第一个核心转变，是把人工智能当成协作团队而不是搜索框，用一份清晰的配置驱动整条流水线。",
+      "durationSec": 4.2
+    },
+    {
+      "kind": "mg_flow",
+      "transition": "fade",
+      "tag": "SCENE 02 · 矢量流程图动画",
+      "icon": "layers",
+      "title": "一条自动化创作流长什么样？",
+      "subtitle": "三步串联：检索定稿 → 视觉渲染 → 多平台合规分发",
+      "accent": "#2563EB",
+      "steps": [
+        {
+          "badge": "STEP 01",
+          "icon": "search",
+          "color": "#2563EB",
+          "title": "事实检索与大纲编排",
+          "desc": "自动核验核心口径，输出结构化 JSON 脚本"
+        },
+        {
+          "badge": "STEP 02",
+          "icon": "spark",
+          "color": "#7C3AED",
+          "title": "插画运镜 + MG 动效合成",
+          "desc": "自动对齐口播时长、BGM 闪避与双画幅渲染"
+        },
+        {
+          "badge": "STEP 03",
+          "icon": "rocket",
+          "color": "#059669",
+          "title": "多平台预检与一键分发",
+          "desc": "自动适配小红书与抖音字数规则及独立登录态"
+        }
+      ],
+      "narration": "整条链路只需三步：先检索事实生成脚本，再自动合成插画运镜与矢量动效，最后一键预检分发。",
+      "durationSec": 4.8
+    },
+    {
+      "kind": "mg_compare",
+      "transition": "zoom",
+      "tag": "SCENE 03 · 双栏 VS 动效对比",
+      "icon": "bolt",
+      "title": "传统手工剪辑 vs 声明式流水线",
+      "subtitle": "同样产出一期双平台科普短视频的真实差距",
+      "accent": "#EA580C",
+      "vsLabel": "VS",
+      "left": {
+        "title": "传统手工方式",
+        "subtitle": "耗时 2~3 小时",
+        "icon": "warning",
+        "color": "#DC2626",
+        "positive": false,
+        "points": [
+          "逐页拖拽排版与手调关键帧",
+          "口播修改后字幕画面全得重对",
+          "小红书与抖音需手动重做两套比例"
+        ]
+      },
+      "right": {
+        "title": "声明式视频流",
+        "subtitle": "耗时约 5 分钟",
+        "icon": "check",
+        "color": "#059669",
+        "positive": true,
+        "points": [
+          "一份 JSON 复用插画运镜与 MG 组件",
+          "改文案即自动重算配音与画面时长",
+          "一条命令同步输出 3:4 与 9:16 成品"
+        ]
+      },
+      "narration": "对比传统手工剪辑动辄两三个小时，声明式视频流改完文案就能自动重对口播，五分钟输出双画幅成品。",
+      "durationSec": 4.8
+    },
+    {
+      "kind": "mg_chat",
+      "transition": "slide_up",
+      "tag": "SCENE 04 · 对话演绎动效",
+      "icon": "message",
+      "title": "新手最常问的 2 个问题",
+      "subtitle": "用扁平矢量气泡把常见疑问一次讲透",
+      "accent": "#0284C7",
+      "messages": [
+        {
+          "role": "left",
+          "sender": "内容创作者",
+          "icon": "user",
+          "text": "插画风格和矢量动效能混在一条视频里吗？"
+        },
+        {
+          "role": "right",
+          "sender": "AI 创作助手",
+          "icon": "robot",
+          "color": "#2563EB",
+          "text": "完全可以！同一份 spec 支持插画绘本、流程图、VS 对比与环形数据自由混排。"
+        },
+        {
+          "role": "left",
+          "sender": "内容创作者",
+          "icon": "user",
+          "text": "发抖音想叠官方热门音乐怎么办？"
+        },
+        {
+          "role": "right",
+          "sender": "AI 创作助手",
+          "icon": "robot",
+          "color": "#059669",
+          "text": "加一个 --audio-mode voiceover 参数，自动输出纯口播无 BGM 版本。"
+        }
+      ],
+      "narration": "很多同学问插画和矢量动效能不能混排，或者发抖音怎么叠热歌？一份配置全部原生支持，还能一键切换纯口播版。",
+      "durationSec": 5.0
+    },
+    {
+      "kind": "mg_rings",
+      "transition": "fade",
+      "tag": "SCENE 05 · 环形仪表盘动效",
+      "icon": "chart",
+      "title": "流水线化后的核心提效指标",
+      "subtitle": "基于常规知识科普视频制作流程的典型对比参考",
+      "accent": "#4F46E5",
+      "rings": [
+        {
+          "label": "制作耗时缩减",
+          "percent": 82,
+          "valueLabel": "82%",
+          "sub": "排版、字幕与画幅适配全自动完成",
+          "color": "#2563EB",
+          "icon": "bolt"
+        },
+        {
+          "label": "双平台复用率",
+          "percent": 95,
+          "valueLabel": "95%",
+          "sub": "同一份内容脚本无缝出 3:4 与 9:16",
+          "color": "#059669",
+          "icon": "layers"
+        },
+        {
+          "label": "排版视觉一致度",
+          "percent": 100,
+          "valueLabel": "100%",
+          "sub": "统一主题色板与矢量图标规范",
+          "color": "#7C3AED",
+          "icon": "shield"
+        },
+        {
+          "label": "文字清晰可读性",
+          "percent": 100,
+          "valueLabel": "100%",
+          "sub": "矢量渲染杜绝 AI 生图文字乱码",
+          "color": "#EA580C",
+          "icon": "target"
+        }
+      ],
+      "narration": "借助这套流程，制作耗时大幅缩减，双平台内容复用率高达九成以上，而且矢量排版彻底告别文字乱码。",
+      "durationSec": 4.6
+    },
+    {
+      "kind": "illustration",
+      "layout": "poster",
+      "motion": "zoom_out",
+      "transition": "fade",
+      "tag": "OUTRO · 全幅绘本收尾",
+      "image": "assets/twilight-studio.jpg",
+      "title": "你最想自动化\n哪一步创作流程？",
+      "subtitle": "欢迎点赞收藏，评论区聊聊你的选题方向",
+      "summary": "支持插画运镜 + MG 动效 + 口播字幕，一站式出片",
+      "accent": "#38BDF8",
+      "narration": "你最想把哪一步内容创作自动化？欢迎点赞收藏，在评论区告诉我。",
+      "footer": "下期继续分享更多 AI 实用工作流",
+      "durationSec": 3.4
+    }
+  ]
+}

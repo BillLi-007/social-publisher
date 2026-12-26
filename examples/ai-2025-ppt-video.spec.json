@@ -1,0 +1,76 @@
+{
+  "mode": "video",
+  "title": "30秒看懂2025中外AI大事件！",
+  "content": "用 30 秒类 PPT 动画短视频，浓缩 2025 年最改变格局的 3 条中外 AI 主线：开源推理破局、编程 Agent 混战，以及中国市场真实数据。\n\n你 2025 年用得最顺手的模型或编程 Agent 是哪一个？评论区聊聊～\n\n#AI大事件 #2025年度盘点 #AIAgent #AI编程 #科技科普",
+  "video": {
+    "composition": "XhsDeck34"
+  },
+  "audio": {
+    "mode": "full",
+    "voice": "zh-CN-XiaoxiaoNeural",
+    "rate": "+8%",
+    "bgm": "tech-pulse.mp3",
+    "bgmVolume": 0.30,
+    "bgmDuckVolume": 0.13,
+    "showCaptions": true
+  },
+  "brand": "2025 ANNUAL AI BRIEF",
+  "slides": [
+    {
+      "kind": "cover",
+      "tag": "年度硬核复盘",
+      "title": "2025 中外 AI\n年度大事件速览",
+      "subtitle": "从开源推理破局，到编程 Agent 全面落地",
+      "accent": "#2563EB",
+      "narration": "三十秒带你速览二零二五年中外人工智能最关键的三条主线。",
+      "footer": "15 秒看懂 2025 最关键的 3 条主线",
+      "durationSec": 2.5
+    },
+    {
+      "kind": "bullets",
+      "tag": "主线 01 · 开源平权",
+      "title": "国产开源震动全球",
+      "subtitle": "顶级推理与编程能力彻底打入开源生态",
+      "accent": "#DC2626",
+      "metricNumber": 90,
+      "metricSuffix": "%+",
+      "metricLabel": "国内大众首选国产大模型（CNNIC 2025）",
+      "narration": "第一条主线是开源平权，从开年深度求索开源推理模型，到通义千问和基米开源，国内超过九成大众已首选国产大模型。",
+      "bullets": [
+        "1月：DeepSeek-R1 低成本开源，打破算力神话",
+        "4月：阿里开源全尺寸 Qwen3，成开发者首选底座",
+        "7月：月之暗面开源万亿参数 Kimi K2"
+      ],
+      "durationSec": 3.5
+    },
+    {
+      "kind": "bars",
+      "tag": "主线 02 · 中国市场数据",
+      "title": "企业级大模型 API 市占",
+      "subtitle": "沙利文 2025：日均调用突破 10.2 万亿 Tokens",
+      "accent": "#4F46E5",
+      "narration": "在企业级调用方面，阿里通义千问、字节豆包与深度求索稳居前三，而一线程序员则普遍双持海外编程工具与国产接口。",
+      "bars": [
+        { "name": "阿里 · 通义千问 (Qwen)", "valueLabel": "17.7%", "percent": 100, "color": "#4F46E5" },
+        { "name": "字节 · 豆包 (火山引擎)", "valueLabel": "14.1%", "percent": 80, "color": "#EF4444" },
+        { "name": "DeepSeek", "valueLabel": "10.3%", "percent": 58, "color": "#2563EB" }
+      ],
+      "footer": "一线研发则普遍双持 Cursor、Claude Code 与 Trae",
+      "durationSec": 3.5
+    },
+    {
+      "kind": "outro",
+      "tag": "互动话题",
+      "title": "你主力用哪款 AI？",
+      "subtitle": "欢迎点赞收藏，评论区聊聊你的年度效率神器",
+      "accent": "#059669",
+      "narration": "你日常用得最顺手的是哪款模型或编程智能体？欢迎点赞收藏，在评论区聊聊。",
+      "bullets": [
+        "Cursor / Claude Code / Codex",
+        "Trae / Qwen Code / CodeBuddy",
+        "豆包 / DeepSeek / ChatGPT"
+      ],
+      "durationSec": 2.5
+    }
+  ]
+}

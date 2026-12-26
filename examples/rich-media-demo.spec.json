@@ -1,0 +1,92 @@
+{
+  "title": "全媒体演示！ECharts图表+PPT动图",
+  "content": "这是 social-publisher v3.0 全媒体引擎的能力演示：一套 spec.json 同时驱动专业 ECharts 统计图表、插画混排卡片，以及小红书图文原生支持的类 PPT 动态 WEBP 动图。\n\n📌 本套示例包含 3 种进阶视觉形态：\n1️⃣ ECharts 离线专业统计图（折线/柱状/饼图/雷达等任意 option）\n2️⃣ 插画 + 杂志排版混排卡（支持 split 上图下文 / poster 全幅毛玻璃）\n3️⃣ 类 PPT 逐项显现动态 WEBP（720×960，自动控体积 ≤ 10MB）\n\n#AI效率工具 #小红书运营 #数据可视化 #自动化工作流",
+  "theme": "editorial_light",
+  "cards": [
+    {
+      "type": "echarts",
+      "filename": "01-echarts-demo.png",
+      "accent": "indigo",
+      "badge": "ECHARTS",
+      "heading": "2025 中国企业大模型调用趋势",
+      "subtitle": "离线 ECharts 专业双系列柱状/折线图表演示",
+      "kpis": [
+        { "color": "indigo", "value": "17.7%", "label": "阿里通义千问（第一）" },
+        { "color": "red", "value": "14.1%", "label": "字节豆包（第二）" },
+        { "color": "blue", "value": "10.3%", "label": "DeepSeek（第三）" }
+      ],
+      "option": {
+        "color": ["#4F46E5", "#EF4444", "#2563EB", "#0D9488", "#94A3B8"],
+        "tooltip": { "show": false },
+        "legend": { "bottom": 0, "textStyle": { "fontSize": 18, "fontWeight": "bold" } },
+        "grid": { "top": 40, "left": 56, "right": 36, "bottom": 70 },
+        "xAxis": {
+          "type": "category",
+          "data": ["阿里 Qoder", "智谱 CodeGeeX", "商汤 Raccoon", "腾讯 CodeBuddy", "百度 Comate"],
+          "axisLabel": { "interval": 0, "fontSize": 15, "fontWeight": "bold", "color": "#334155" }
+        },
+        "yAxis": {
+          "type": "value",
+          "name": "商业市占 (%)",
+          "nameTextStyle": { "fontSize": 16, "color": "#64748B" },
+          "axisLabel": { "fontSize": 16, "color": "#64748B" }
+        },
+        "series": [
+          {
+            "name": "IDC 2025 境内 AI 编程商业化份额",
+            "type": "bar",
+            "barWidth": 56,
+            "itemStyle": { "borderRadius": [12, 12, 0, 0] },
+            "label": { "show": true, "position": "top", "formatter": "{c}%", "fontSize": 20, "fontWeight": "bold", "color": "#0F172A" },
+            "data": [
+              { "value": 47.6, "itemStyle": { "color": "#4F46E5" } },
+              { "value": 11.5, "itemStyle": { "color": "#7C3AED" } },
+              { "value": 10.5, "itemStyle": { "color": "#2563EB" } },
+              { "value": 6.9, "itemStyle": { "color": "#0D9488" } },
+              { "value": 6.0, "itemStyle": { "color": "#EF4444" } }
+            ]
+          }
+        ]
+      },
+      "note": "数据口径：IDC《中国 AI 编程市场份额，2025》（仅统计境内商业营收 3.99 亿，不含海外订阅与免费工具）。",
+      "footer_left": "离线 ECharts 5.6 渲染 · 支持任意专业图表",
+      "footer_right": "右滑看动态 PPT 卡片 →"
+    },
+    {
+      "type": "animated_webp",
+      "filename": "02-ppt-motion.webp",
+      "width": 720,
+      "height": 960,
+      "step_ms": 550,
+      "hold_ms": 1600,
+      "slides": [
+        {
+          "accent": "blue",
+          "tag": "SLIDE 01 · 核心结论",
+          "title": "2025 编程 Agent 混战",
+          "subtitle": "国内外大厂全面进入 CLI + 云端异步时代",
+          "metric": ">60%",
+          "metric_label": "中国开发者已高频使用 AI 编程",
+          "bullets": [
+            "海外标杆：Claude Code / Codex / Cursor 2.0",
+            "国内跟进：Qwen Code / CodeBuddy / Trae SOLO",
+            "研发范式从代码补全升级为端到端交付"
+          ]
+        },
+        {
+          "accent": "purple",
+          "tag": "SLIDE 02 · 真实用法",
+          "title": "一线研发的双持真相",
+          "subtitle": "B 端讲合规，个人研发拼效率天花板",
+          "metric": "双持",
+          "metric_label": "海外前沿工具 + 国产高性价比 API",
+          "bullets": [
+            "政企大厂首选：Qoder / 通义灵码 / CodeBuddy",
+            "独立与极客首选：Cursor + Claude Code",
+            "免费端黑马：字节 Trae 月活突破 160 万"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,317 @@
+{
+  "title": "建议收藏！2025中外AI大事件盘点",
+  "content": "如果说前两年 AI 还在卷“聊天机器人”，那 2025 年就是公认的「开源推理破局 + AI Agent 落地元年」。\n\n从 DeepSeek-R1 震动硅谷，到中外大厂扎堆推出对标 Claude Code / Codex 的编程智能体，月月都是王炸。整理了 2025 年 1-12 月主流大厂大事件，末两页附【中外大厂 Agent 速查表】+【2025 中国市占率与海外工具实况】，建议收藏👇\n\n📌 2025 全年三大主线\n1️⃣ 开源平权：DeepSeek-R1、Qwen3、Kimi K2、Llama 4 破局，将顶级推理与编程能力打入开源生态。\n2️⃣ 编程 Agent 混战：海外 Claude Code、Codex、Gemini CLI、Jules、Copilot Agent、Kiro、Cursor 2.0 齐发；国内阿里 Qwen Code/Qoder、腾讯 CodeBuddy、字节 Trae SOLO、百度 Comate Zulu 全面跟进。\n3️⃣ 中国市场双轨格局：大众 C 端超 90% 首选国产（豆包、DeepSeek 双寡头）；B 端合规营收由阿里 Qoder/灵码领跑；而一线个人开发者与极客则高频使用 Cursor、Claude Code、Codex、ChatGPT，并与 Trae / 国产 API 双持混搭。\n\n🗓️ 7 页图文导览（右滑收藏）\n▫️图2-5｜Q1–Q4：1–12 月中外 AI 大事件时间轴\n▫️图6｜中外大厂 Coding & 通用 Agent 全景速查表\n▫️图7｜2025 中国使用中外 AI & 编程 Agent 真实格局📊\n\n你写代码主力用 Cursor / Claude Code / Codex，还是 Trae / 通义灵码？评论区聊聊～\n\n#AI大事件 #2025年度盘点 #AIAgent #AI编程 #大模型 #Cursor #ClaudeCode",
+  "theme": "editorial_light",
+  "cards": [
+    {
+      "type": "cover",
+      "filename": "01-cover.png",
+      "pill": "2025 ANNUAL AI TIMELINE",
+      "kicker": "主流大厂精选 · 模型 / 编程 Agent / 市场占有率",
+      "title_line1": "2025 中外 AI",
+      "title_line2": "年度大事件全盘点",
+      "subtitle": "1–12 月时间轴 + 末两页附【Agent 速查表 & 中国市占率】\n涵盖主流大模型、Coding Agent 与权威机构市场数据",
+      "chips": [
+        "OpenAI · Anthropic · Google · 微软 · AWS · Meta · xAI · Cursor",
+        "DeepSeek · 阿里 · 字节 · 腾讯 · 百度 · 智谱 · Kimi · Manus"
+      ],
+      "grid": [
+        {
+          "label": "Q1",
+          "badge": "1–3 月",
+          "theme": "开源破局 · Agent 启蒙",
+          "lines": ["DeepSeek-R1 · Claude Code", "Manus · AutoGLM 沉思", "Gemini 2.5 Pro 登场"]
+        },
+        {
+          "label": "Q2",
+          "badge": "4–6 月",
+          "theme": "编程 Agent 扎堆井喷",
+          "lines": ["Qwen3 · Codex · Copilot Agent", "Claude 4 · Google Jules", "Gemini CLI · 文心快码 Zulu"]
+        },
+        {
+          "label": "Q3",
+          "badge": "7–9 月",
+          "theme": "国产 Agent 齐发 · GPT-5",
+          "lines": ["Qwen Code · Trae SOLO · Kiro", "CodeBuddy IDE/CLI · Qoder", "GPT-5 · Kimi K2 · Sora 2"]
+        },
+        {
+          "label": "Q4",
+          "badge": "10–12 月",
+          "theme": "神仙打架 · 多 Agent 时代",
+          "lines": ["Cursor 2.0 · ChatGPT Atlas", "Gemini 3 & Antigravity · Opus 4.5", "DeepSeek-V3.2 · GPT-5.2"]
+        }
+      ],
+      "footer_left": "7 页干货 · 含 Agent 速查表 + 2025 中国市占率",
+      "footer_right": "右滑看 1–12 月时间轴 →"
+    },
+    {
+      "type": "timeline",
+      "filename": "02-q1.png",
+      "accent": "red",
+      "badge": "Q1",
+      "heading": "2025 年 1–3 月",
+      "subtitle": "开年核爆：开源推理破局，CLI 与通用 Agent 启蒙",
+      "sections": [
+        {
+          "code": "01",
+          "label": "1 月",
+          "subtitle": "开源推理震动硅谷，浏览器 Agent 试水",
+          "items": [
+            { "tone": "cn", "badge": "国内", "title": "DeepSeek", "category": "模型", "date": "1.20", "desc": "开源推理模型 DeepSeek-R1，低成本比肩顶级闭源推理，引爆全球开源潮" },
+            { "tone": "intl", "badge": "海外", "title": "OpenAI", "category": "Agent", "date": "1.23", "desc": "上线浏览器自动操作智能体 Operator 预览，开启“帮人点网页”时代" },
+            { "tone": "cn", "badge": "国内", "title": "字节跳动", "category": "AI IDE", "date": "1.19", "desc": "发布 AI 原生编程 IDE Trae 海外版（3月推国内版），切入 AI 编程赛道" }
+          ]
+        },
+        {
+          "code": "02",
+          "label": "2 月",
+          "subtitle": "Claude Code 首秀，深度研究 Agent 成型",
+          "items": [
+            { "tone": "intl", "badge": "海外", "title": "Anthropic", "category": "模型+CLI", "date": "2.24", "desc": "发布混合推理模型 Claude 3.7 Sonnet，并预览命令行编程 Agent Claude Code" },
+            { "tone": "intl", "badge": "海外", "title": "OpenAI", "category": "Agent", "date": "2.03", "desc": "上线深度研究智能体 Deep Research，多步自主联网检索生成专业报告" },
+            { "tone": "intl", "badge": "海外", "title": "xAI", "category": "模型", "date": "2.17", "desc": "发布 Grok 3，主打大规模算力集群训练与深度逻辑推理能力" }
+          ]
+        },
+        {
+          "code": "03",
+          "label": "3 月",
+          "subtitle": "通用 Agent 全民刷屏，百万上下文霸榜",
+          "items": [
+            { "tone": "cn", "badge": "国内", "title": "Manus / 智谱", "category": "Agent", "date": "3月", "desc": "通用智能体 Manus（3.06）引爆全球；智谱发布 AutoGLM 沉思（3.31）自主执行任务" },
+            { "tone": "intl", "badge": "海外", "title": "Google", "category": "模型", "date": "3.25", "desc": "发布内置思考能力的 Gemini 2.5 Pro，100 万超长上下文与编码能力登顶" },
+            { "tone": "cn", "badge": "国内", "title": "腾讯", "category": "模型", "date": "3.21", "desc": "发布深度思考模型 混元-T1，并加速接入微信、元宝等国民级产品生态" }
+          ]
+        }
+      ],
+      "footer_left": "Q1 主线：低成本开源推理打破算力迷信，终端与通用 Agent 初露锋芒",
+      "footer_right": "右滑看 Q2（4–6月）→"
+    },
+    {
+      "type": "timeline",
+      "filename": "03-q2.png",
+      "accent": "blue",
+      "badge": "Q2",
+      "heading": "2025 年 4–6 月",
+      "subtitle": "Coding Agent 扎堆井喷，云端与命令行全面开卷",
+      "sections": [
+        {
+          "code": "04",
+          "label": "4 月",
+          "subtitle": "开源 MoE 与 CLI/协作 Agent 同步提速",
+          "items": [
+            { "tone": "cn", "badge": "国内", "title": "阿里 / 字节", "category": "模型+Agent", "date": "4月", "desc": "阿里开源全尺寸混合推理 Qwen3（4.29）；字节公测通用协作智能体 扣子空间" },
+            { "tone": "intl", "badge": "海外", "title": "OpenAI", "category": "模型+CLI", "date": "4.16", "desc": "发布 o3 / o4-mini（思考链内直接用工具），同步开源终端编程 Agent Codex CLI" },
+            { "tone": "intl", "badge": "海外", "title": "Meta", "category": "模型", "date": "4.05", "desc": "发布原生多模态 MoE 开源模型 Llama 4（Scout / Maverick）" }
+          ]
+        },
+        {
+          "code": "05",
+          "label": "5 月",
+          "subtitle": "全球巨头异步 Coding Agent 集中大爆发",
+          "items": [
+            { "tone": "intl", "badge": "海外", "title": "Anthropic", "category": "模型+CLI", "date": "5.22", "desc": "发布 Claude 4（Opus 4 / Sonnet 4），Claude Code 全面开放，定义终端编程范式" },
+            { "tone": "intl", "badge": "海外", "title": "OpenAI / 微软", "category": "Coding Agent", "date": "5月", "desc": "OpenAI 推云端 Codex（5.16）；GitHub 推 Copilot Coding Agent（5.19）自动接单提 PR" },
+            { "tone": "intl", "badge": "海外", "title": "Google / Cursor", "category": "Agent+视频", "date": "5月", "desc": "Google I/O 公测异步编程 Agent Jules 与有声视频 Veo 3（5.20）；Cursor 推后台 Agent" }
+          ]
+        },
+        {
+          "code": "06",
+          "label": "6 月",
+          "subtitle": "终端 Agent 成标配，国产多模态与编程齐发",
+          "items": [
+            { "tone": "intl", "badge": "海外", "title": "Google", "category": "CLI Agent", "date": "6.25", "desc": "开源终端编程智能体 Gemini CLI，与 Claude Code、Codex CLI 形成三强格局" },
+            { "tone": "cn", "badge": "国内", "title": "字节 / 腾讯", "category": "模型", "date": "6月", "desc": "字节发 豆包 1.6 与视频模型 Seedance 1.0（6.11）；腾讯开源 MoE 混元-A13B（6.27）" },
+            { "tone": "cn", "badge": "国内", "title": "百度 / MiniMax", "category": "Agent", "date": "6月", "desc": "百度发布 Comate AI IDE 与编程智能体 Zulu；MiniMax 推出全栈通用 MiniMax Agent" }
+          ]
+        }
+      ],
+      "footer_left": "Q2 主线：国内外大厂全面开卷 CLI 终端与云端异步编程 Agent",
+      "footer_right": "右滑看 Q3（7–9月）→"
+    },
+    {
+      "type": "timeline",
+      "filename": "04-q3.png",
+      "accent": "purple",
+      "badge": "Q3",
+      "heading": "2025 年 7–9 月",
+      "subtitle": "国产 Coding Agent 集体亮剑，GPT-5 与 Sora 2 登场",
+      "sections": [
+        {
+          "code": "07",
+          "label": "7 月",
+          "subtitle": "中外大厂 Coding Agent 与万亿开源齐发力",
+          "items": [
+            { "tone": "cn", "badge": "国内", "title": "阿里 / 字节 / 腾讯", "category": "Coding Agent", "date": "7月", "desc": "字节发 Trae SOLO（7.21）；阿里开源 Qwen3-Coder 与 Qwen Code CLI（7.22）；腾讯推 CodeBuddy IDE（7.22）" },
+            { "tone": "intl", "badge": "海外", "title": "AWS / OpenAI / xAI", "category": "Agent+模型", "date": "7月", "desc": "AWS 发 Kiro IDE（7.14）；OpenAI 推 ChatGPT Agent（7.17）；xAI 发旗舰 Grok 4（7.09）" },
+            { "tone": "cn", "badge": "国内", "title": "月之暗面 / 智谱", "category": "模型", "date": "7月", "desc": "Kimi 开源万亿参数 Kimi K2（7.11）；智谱发布全能开源旗舰模型 GLM-4.5（7.28）" }
+          ]
+        },
+        {
+          "code": "08",
+          "label": "8 月",
+          "subtitle": "GPT-5 登场，阿里 Qoder 与原生修图出圈",
+          "items": [
+            { "tone": "intl", "badge": "海外", "title": "OpenAI", "category": "模型", "date": "8.07", "desc": "发布旗舰 GPT-5，引入智能路由机制，自动切换快速响应与深度思考" },
+            { "tone": "cn", "badge": "国内", "title": "阿里 / DeepSeek", "category": "Agent+模型", "date": "8.21", "desc": "阿里发布 Agentic 编程平台 Qoder；DeepSeek 发布混合推理模型 DeepSeek-V3.1" },
+            { "tone": "intl", "badge": "海外", "title": "Google", "category": "产品+Agent", "date": "8月", "desc": "推出原生修图 Gemini 2.5 Flash Image（Nano Banana，8.26）；编程 Agent Jules 转正（8.06）" }
+          ]
+        },
+        {
+          "code": "09",
+          "label": "9 月",
+          "subtitle": "国产 CLI 与通用 Agent 跟进，Sora 2 刷屏",
+          "items": [
+            { "tone": "cn", "badge": "国内", "title": "腾讯 / 月之暗面", "category": "Agent", "date": "9月", "desc": "腾讯发布命令行编程 Agent CodeBuddy Code（9.09）；Kimi 推出通用 Agent OK Computer（9.25）" },
+            { "tone": "intl", "badge": "海外", "title": "Anthropic / OpenAI", "category": "模型+视频", "date": "9月", "desc": "Anthropic 发编程主力 Claude Sonnet 4.5（9.29）；OpenAI 发音画同步 Sora 2（9.30）" },
+            { "tone": "cn", "badge": "国内", "title": "阿里 / 智谱", "category": "模型", "date": "9月", "desc": "阿里云栖大会推出超万亿旗舰 Qwen3-Max；智谱发布编程强化版 GLM-4.6（9.30）" }
+          ]
+        }
+      ],
+      "footer_left": "Q3 主线：阿里/字节/腾讯/AWS 集体推出 Agentic 编程平台，旗舰模型换代",
+      "footer_right": "右滑看 Q4（10–12月）→"
+    },
+    {
+      "type": "timeline",
+      "filename": "05-q4.png",
+      "accent": "green",
+      "badge": "Q4",
+      "heading": "2025 年 10–12 月",
+      "subtitle": "多 Agent 并行时代开启，史上最密“神仙打架”收官",
+      "sections": [
+        {
+          "code": "10",
+          "label": "10 月",
+          "subtitle": "AI 抢占浏览器入口，多 Agent 并行编程落地",
+          "items": [
+            { "tone": "intl", "badge": "海外", "title": "Cursor", "category": "AI IDE", "date": "10.29", "desc": "发布 Cursor 2.0 与自研模型 Composer，支持最多 8 个多 Agent 并行开发" },
+            { "tone": "intl", "badge": "海外", "title": "OpenAI", "category": "产品", "date": "10.21", "desc": "发布 AI 原生浏览器 ChatGPT Atlas，把对话与 Agent 操作直接搬进网页入口" },
+            { "tone": "intl", "badge": "海外", "title": "Anthropic / Google", "category": "模型", "date": "10.15", "desc": "Anthropic 发高性价比 Claude Haiku 4.5；Google 升级有声视频模型 Veo 3.1" }
+          ]
+        },
+        {
+          "code": "11",
+          "label": "11 月",
+          "subtitle": "AI 史上最密集发布狂潮，Agent IDE 集体升级",
+          "items": [
+            { "tone": "intl", "badge": "海外", "title": "Google / AWS", "category": "模型+IDE", "date": "11月", "desc": "Google 发 Gemini 3 Pro 与 Agent 原生平台 Antigravity（11.18）；AWS Kiro 正式版+CLI（11.17）" },
+            { "tone": "intl", "badge": "海外", "title": "OpenAI / Anthropic / xAI", "category": "模型", "date": "11月", "desc": "GPT-5.1（11.12）、Grok 4.1（11.17）与降价版 Claude Opus 4.5（11.24）接连登场" },
+            { "tone": "cn", "badge": "国内", "title": "月之暗面", "category": "模型", "date": "11.06", "desc": "开源万亿参数深度思考 Agent 模型 Kimi K2 Thinking，海外开发者社区热议" }
+          ]
+        },
+        {
+          "code": "12",
+          "label": "12 月",
+          "subtitle": "思考中调用工具成常态，中美大厂年终收官",
+          "items": [
+            { "tone": "cn", "badge": "国内", "title": "DeepSeek", "category": "模型", "date": "12.01", "desc": "发布 DeepSeek-V3.2，稀疏注意力架构转正并支持“思考过程中调用工具”" },
+            { "tone": "intl", "badge": "海外", "title": "OpenAI", "category": "模型", "date": "12.11", "desc": "发布年终迭代 GPT-5.2，重点强化复杂长任务稳定性与企业级 Agent 交付" },
+            { "tone": "cn", "badge": "国内", "title": "腾讯 / 智谱", "category": "模型", "date": "12月", "desc": "腾讯发布新一代旗舰 混元 2.0；智谱发布编程旗舰 GLM-4.7（12.22）收官" }
+          ]
+        }
+      ],
+      "footer_left": "Q4 主线：多 Agent 并行与 Agent 原生 IDE 成型，三巨头年终密集换代",
+      "footer_right": "右滑看【Agent 速查表】→"
+    },
+    {
+      "type": "matrix",
+      "filename": "06-agents.png",
+      "badge": "BONUS",
+      "heading": "2025 中外大厂 Agent 全景速查",
+      "subtitle": "一图看懂对标 Claude Code / Codex 的编程智能体与主流通用 Agent",
+      "columns": [
+        {
+          "tone": "intl",
+          "title": "海外主流阵营",
+          "subtitle": "CLI · 云端 · Agent IDE",
+          "items": [
+            { "name": "Anthropic · Claude Code", "meta": "2月 / 5月GA", "desc": "命令行编程 Agent 标杆，直接读写仓库、跑单测并提交代码。" },
+            { "name": "OpenAI · Codex / Agent", "meta": "4月CLI / 5月云端", "desc": "Codex CLI + 云端异步工程 Agent，配合 ChatGPT Agent 与 Atlas 浏览器。" },
+            { "name": "Google · Gemini CLI", "meta": "5月 / 6月 / 11月", "desc": "异步编程 Jules（5月）+ 开源终端 Gemini CLI（6月）+ 原生平台 Antigravity（11月）。" },
+            { "name": "微软 · Copilot Agent", "meta": "5月 / 9月GA", "desc": "深度嵌入 GitHub，指派 Issue 即可后台异步写代码并自动提 PR。" },
+            { "name": "AWS · Kiro (IDE+CLI)", "meta": "7月 / 11月GA", "desc": "亚马逊 Spec 规格驱动 Agentic IDE，先写需求/设计文档再落代码。" },
+            { "name": "Cursor · 2.0 & Cloud", "meta": "5月 / 10月2.0", "desc": "自研 Composer 模型 + 最多 8 个后台多 Agent 并行编程。" }
+          ]
+        },
+        {
+          "tone": "cn",
+          "title": "国内主流阵营",
+          "subtitle": "CLI · AI IDE · 通用 Agent",
+          "items": [
+            { "name": "阿里 · Qwen Code / Qoder", "meta": "7月CLI / 8月IDE", "desc": "开源命令行 Agent Qwen Code + 长程工程化 Agentic 编程平台 Qoder。" },
+            { "name": "腾讯 · CodeBuddy", "meta": "7月IDE / 9月CLI", "desc": "插件、IDE 与命令行 CodeBuddy Code 三形态全覆盖的编程智能体。" },
+            { "name": "字节 · Trae SOLO / 扣子", "meta": "4月 / 7月SOLO", "desc": "Trae 2.0 SOLO 端到端自动开发 Agent；扣子空间主打通用 MCP 协作。" },
+            { "name": "百度 · 文心快码 Zulu", "meta": "6月 AI IDE", "desc": "Comate AI IDE 搭载多模态编程智能体 Zulu，支持看图生码与全流程开发。" },
+            { "name": "Manus / 智谱 AutoGLM", "meta": "3月双双出圈", "desc": "Manus 通用云端执行爆火；智谱 AutoGLM 沉思主打研究+操作设备闭环。" },
+            { "name": "Kimi OK / MiniMax", "meta": "6月 / 9月", "desc": "MiniMax Agent 与 Kimi OK Computer，自带虚拟环境一站式交付项目。" }
+          ]
+        }
+      ],
+      "footer_left": "2025 终局共识：CLI 终端 + 云端异步 + Agent IDE 成为新一代开发标配",
+      "footer_right": "右滑看【2025 中国市占率】→"
+    },
+    {
+      "type": "chart",
+      "filename": "07-market-share.png",
+      "badge": "DATA",
+      "heading": "2025 中国使用中外 AI & Agent 市占率",
+      "subtitle": "基于 CNNIC / QuestMobile / 沙利文 / IDC 公开口径的多维度格局统计",
+      "kpis": [
+        { "color": "red", "value": ">90%", "label": "国内大众首选国产大模型", "sub": "CNNIC：25.06 生成式 AI 用户达 5.15 亿（普及率 36.5%）" },
+        { "color": "blue", "value": "7.22 亿", "label": "25年底移动端 AI 总用户", "sub": "QuestMobile：豆包与 DeepSeek 形成断层双寡头格局" },
+        { "color": "purple", "value": ">60%", "label": "中国开发者高频用 AI 编程", "sub": "InfoQ/IDC：企业日均大模型调用破 10.2 万亿 Tokens" }
+      ],
+      "left_panels": [
+        {
+          "kind": "bars",
+          "title": "C 端原生 AI App 月活格局",
+          "source": "QuestMobile 25.12",
+          "items": [
+            { "name": "1. 字节 · 豆包", "value": "2.26 亿 MAU", "percent": 100, "color": "red" },
+            { "name": "2. DeepSeek", "value": "1.35 亿 MAU", "percent": 60, "color": "blue" },
+            { "name": "3. 腾讯元宝（周活 ~2084万）", "value": "稳居前三", "percent": 26, "color": "teal" },
+            { "name": "4. 蚂蚁阿福 / 阿里千问 / Kimi", "value": "千万级梯队", "percent": 18, "color": "purple" }
+          ],
+          "note": "大众消费端几乎由国产大厂生态 + DeepSeek 垄断，海外 App 在公开大盘中占比极低。"
+        },
+        {
+          "kind": "bars",
+          "title": "企业级大模型 API 调用市占",
+          "source": "沙利文 2025",
+          "items": [
+            { "name": "1. 阿里 · 通义千问（Qwen）", "value": "17.7%", "percent": 100, "color": "indigo" },
+            { "name": "2. 字节 · 豆包（火山引擎）", "value": "14.1%", "percent": 80, "color": "red" },
+            { "name": "3. DeepSeek", "value": "10.3%", "percent": 58, "color": "blue" }
+          ],
+          "note": "前三合计 42.1%，其余腾讯/智谱/百度等合计 57.9%；约 70% 企业用公有云调用，超 80% 倾向引入开源底座。"
+        }
+      ],
+      "right_panels": [
+        {
+          "kind": "bars",
+          "title": "B 端 AI 编程商业化市占",
+          "source": "IDC 2025 · 仅境内营收",
+          "items": [
+            { "name": "1. 阿里（Qoder / 通义灵码）", "value": "47.6%", "percent": 95, "color": "indigo" },
+            { "name": "2. 智谱（CodeGeeX）", "value": "11.5%", "percent": 28, "color": "purple" },
+            { "name": "3. 商汤（Raccoon）", "value": "10.5%", "percent": 25, "color": "blue" },
+            { "name": "4. 腾讯（CodeBuddy）", "value": "6.9%", "percent": 18, "color": "teal" },
+            { "name": "5. 百度（Comate 文心快码）", "value": "6.0%", "percent": 15, "color": "red" }
+          ],
+          "note": "口径提醒：IDC 仅计境内商业营收（3.99亿），不含 Cursor/Claude Code 等海外订阅，也不含免费版（字节 Trae 月活破 160 万）。"
+        },
+        {
+          "kind": "tiers",
+          "title": "国内用海外编程 AI/Agent 实况",
+          "source": "开发者社区调研",
+          "items": [
+            { "name": "Cursor（AI IDE）", "tag": "25初 ~28% → 下半年 10–16%", "tone": "intl", "desc": "一线/独立开发者最常用海外 IDE；下半年受订阅门槛与国产免费工具分流但口碑仍居首。" },
+            { "name": "Claude Code / OpenAI Codex", "tag": "高阶研发爆发增长", "tone": "mix", "desc": "25 下半年极客与架构师高频采用，常见「Claude Code 终端 + 国产高性价比 API」混搭。" },
+            { "name": "ChatGPT / GitHub Copilot", "tag": "外企与常青外脑", "tone": "intl", "desc": "ChatGPT 广泛用于方案设计与排错；Copilot 在外企与 JetBrains（国内 Java 占 58.2%）基本盘稳固。" }
+          ]
+        }
+      ],
+      "footer_left": "来源：CNNIC · QuestMobile · 沙利文 · IDC · JetBrains（2025）",
+      "footer_right": "点赞收藏 · 评论区聊聊你用哪家"
+    }
+  ]
+}

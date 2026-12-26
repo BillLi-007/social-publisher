@@ -1,0 +1,291 @@
+{
+  "mode": "video",
+  "theme": "cyber_tech",
+  "title": "2分钟看完！2026中外AI神仙打架史",
+  "tags": ["人工智能", "大模型", "AIAgent", "AI编程", "DeepSeek", "科技前沿"],
+  "content": "2026 这一年，AI 圈彻底卷疯了！🤯\n去年大家还在用它聊天补代码，今年它直接“长出手脚”，帮你读屏、写项目、接管整条办公工作流！\n\n2 分钟高燃赛博科普动画 + 全程中文播报，一口气带你刷完 2026 年 1–12 月中外主流大厂王牌模型 + 全系 Agent 工具全景盘点👇\n\n🔥 全片 5 大高能看点\n▫️Q1（1–3月）：开源“小龙虾”OpenClaw 掀翻桌面；Claude Cowork 亮相；智谱、MiniMax 港股敲钟；字节 Seedance 2.0 卷翻视频圈！\n▫️Q2（4–6月）：DeepSeek-V4 开源百万上下文打穿价格；Google I/O 推出 Antigravity 2.0；Claude 5 率先跨代！\n▫️Q3（7–9月）：2.8T Kimi K3 与 Opus 5 交锋；9 月 OpenAI 丢出 GPT-6 Astra & Agents API；字节上线「豆包工作」，Meta 推 Muse！\n▫️Q4（10–12月）：Gemini 4、2.4T Qwen4-Max、腾讯 WorkBuddy、GPT-6.3、Claude 5.6 压轴混战，DeepSeek V4.1 强化 CUA 控电脑！\n▫️压轴彩蛋：一镜点名中外 12 大厂王牌编程 & 办公 Agent 工具（Claude Code、Codex、Antigravity、Cursor、Kiro、Qwen Code、Trae、CodeBuddy、AutoGLM、文心快码等）！\n\n📌 搭配同款 8 页赛博科技风高清图文盘点，收藏随时翻看～\n\n你日常主力用哪家模型和 Agent 工具？评论区聊起来👇\n\n#2026AI大事件 #AIAgent #科普动画 #AI编程 #GPT6 #DeepSeek #ClaudeCode #科技趋势",
+  "video": {
+    "composition": "XhsDeck34"
+  },
+  "audio": {
+    "mode": "full",
+    "voice": "zh-CN-XiaoxiaoNeural",
+    "rate": "+18%",
+    "bgm": "tech-pulse.mp3",
+    "bgmVolume": 0.30,
+    "bgmDuckVolume": 0.13,
+    "showCaptions": true
+  },
+  "platforms": {
+    "douyin": {
+      "title": "2分钟看完！2026中外AI神仙打架史｜含Agent盘点",
+      "composition": "XhsDeck916",
+      "audio_mode": "full",
+      "tags": ["人工智能", "大模型", "AIAgent", "DeepSeek", "科技改变生活"]
+    }
+  },
+  "brand": "2026 ANNUAL AI & AGENT BRIEF",
+  "slides": [
+    {
+      "kind": "cover",
+      "tag": "2026 年度 AI & Agent 高燃复盘",
+      "icon": "spark",
+      "image": "assets/ai-2026-hero.jpg",
+      "motion": "zoom_in",
+      "title": "2026 中外 AI\n模型与 Agent 全纪实",
+      "subtitle": "从“小龙虾”控屏到 GPT-6.3、Claude 5.6 与各家王牌 Agent 全景盘点",
+      "accent": "#38BDF8",
+      "narration": "二零二六年，AI 彻底掀了桌子！从开年全民养虾到年底巨头王炸连发，两分钟带你刷完这场神仙打架！",
+      "footer": "1–12 月主流大厂模型 + Agent 全盘点 · 建议收藏",
+      "durationSec": 3.5
+    },
+    {
+      "kind": "illustration",
+      "layout": "split",
+      "motion": "ken_burns",
+      "transition": "slide_up",
+      "tag": "Q1 · 1–3 月 · 开年核爆",
+      "image": "assets/ai-2026-agent-desk.jpg",
+      "title": "桌面 Agent 破圈，港股双雄敲钟",
+      "subtitle": "OpenClaw 与 Cowork 亮相，春节档国产模型集体亮剑",
+      "summary": "1 月“小龙虾”用聊天软件控电脑，2 月视听与开源齐飙",
+      "points": [
+        "1月：OpenClaw 爆火；Claude Cowork 登场；智谱/MiniMax 港股上市",
+        "2月：字节 Seedance 2.0、智谱 GLM-5、阿里 Qwen3.5 齐发",
+        "3月：OpenAI 推 GPT-5.4；阿里品牌全线统一为「千问」"
+      ],
+      "accent": "#F43F5E",
+      "narration": "第一季度开年暴走！一月开源智能体小龙虾爆火，Claude Cowork 亮相，智谱和 MiniMax 港股连敲钟；二月 Seedance 二点零、GLM 五、千问三点五亮剑，三月阿里统一千问品牌！",
+      "durationSec": 5.5
+    },
+    {
+      "kind": "bullets",
+      "transition": "fade",
+      "tag": "Q2 · 4–6 月 · 开源破冰与平台升级",
+      "title": "DeepSeek V4开源 · Claude 5跨代",
+      "subtitle": "百万上下文击穿地板价，多代理开发平台正式成型",
+      "metricNumber": 100,
+      "metricSuffix": "万+",
+      "metricLabel": "1M 上下文成为标配，开源旗舰正面硬刚闭源巨头",
+      "bullets": [
+        "4月：DeepSeek-V4 开源 1.6T 模型，百万窗口原生适配 Agent",
+        "5月：Google I/O 发 Antigravity 2.0 多代理平台与 Gemini Omni",
+        "6月：Anthropic 率先迈入 Claude 5 时代；豆包推付费专业版"
+      ],
+      "accent": "#06B6D4",
+      "narration": "第二季度成本打穿！四月 DeepSeek 开源 V4，百万上下文进入普惠价；五月谷歌推 Antigravity 二点零与音视频模型，国产算力放量；六月 Claude 5 率先跨代！",
+      "durationSec": 5.2
+    },
+    {
+      "kind": "mg_flow",
+      "transition": "slide_up",
+      "tag": "Q3 · 7–9 月 · 旗舰核弹连环撞",
+      "icon": "layers",
+      "title": "万亿视觉、V4 正式版与 GPT-6 登场",
+      "subtitle": "三个月三次大跃迁，企业与个人智能体全面开战",
+      "accent": "#A855F7",
+      "steps": [
+        {
+          "badge": "07 月",
+          "icon": "spark",
+          "color": "#A855F7",
+          "title": "万亿视觉与五代王者",
+          "desc": "Kimi K3 2.8T 登场；Claude Opus 5 拔高代码上限；Seedance 2.5 挺进 4K"
+        },
+        {
+          "badge": "08 月",
+          "icon": "bolt",
+          "color": "#38BDF8",
+          "title": "动态思考成为新标配",
+          "desc": "DeepSeek-V4-Pro 正式版支持三档思考力度；GLM-5.3 与混元 Hy4 接力"
+        },
+        {
+          "badge": "09 月",
+          "icon": "rocket",
+          "color": "#F43F5E",
+          "title": "GPT-6 核爆与办公 Agent 会战",
+          "desc": "OpenAI 发 GPT-6 与 Agents API；Cowork 并入对话；字节推「豆包工作」，Meta 推 Muse"
+        }
+      ],
+      "narration": "第三季度核弹连撞！七月两万八千亿 Kimi K3 与 Opus 5 交锋；八月 DeepSeek V4 Pro 正式发布；九月 OpenAI 甩出 GPT-6 与 Agents API，字节同步上线豆包工作！",
+      "durationSec": 5.8
+    },
+    {
+      "kind": "bars",
+      "transition": "fade",
+      "tag": "Q4 · 10–12 月 · 年终巅峰大乱斗",
+      "title": "全线换代！年底五大王炸同台飙车",
+      "subtitle": "从 10 月 Gemini 4 与 WorkBuddy，到 12 月全双工视听与 CUA 控屏",
+      "accent": "#10B981",
+      "bars": [
+        {
+          "name": "OpenAI · GPT-6.3 Astra & Live-1.2",
+          "valueLabel": "12.11 音视频+全双工",
+          "percent": 100,
+          "color": "#38BDF8"
+        },
+        {
+          "name": "Anthropic · Claude Opus/Sonnet 5.6",
+          "valueLabel": "12.21 压轴+递交IPO",
+          "percent": 96,
+          "color": "#A855F7"
+        },
+        {
+          "name": "DeepSeek · V4.1 强化 CUA 控电脑",
+          "valueLabel": "12.14 后台读屏干活",
+          "percent": 95,
+          "color": "#F43F5E"
+        },
+        {
+          "name": "Google · Gemini 4 全系 & Duplex 1",
+          "valueLabel": "10–12月 价格降维打击",
+          "percent": 93,
+          "color": "#06B6D4"
+        },
+        {
+          "name": "阿里 / 腾讯 · Qwen4-Max & WorkBuddy",
+          "valueLabel": "10–12月 2.4T+办公破圈",
+          "percent": 91,
+          "color": "#818CF8"
+        }
+      ],
+      "narration": "年底巅峰大乱斗！谷歌发 Gemini 4、腾讯升级 WorkBuddy，阿里端出两万四千亿千问 4 Max，十二月 GPT-6.3 与 Claude 5.6 压轴，DeepSeek V4.1 直接强化后台控电脑！",
+      "durationSec": 6.0
+    },
+    {
+      "kind": "mg_chat",
+      "transition": "slide_up",
+      "tag": "全景速查 · 中外大厂 Agent 工具全点名",
+      "icon": "robot",
+      "title": "2026 各家王牌 Agent 工具一览",
+      "subtitle": "编程 CLI/IDE、桌面办公与跨端控屏，大厂底牌一次看全",
+      "accent": "#38BDF8",
+      "messages": [
+        {
+          "role": "left",
+          "sender": "打工人 / 开发者",
+          "icon": "user",
+          "text": "海外大厂最能打的 Agent 工具都有谁？"
+        },
+        {
+          "role": "right",
+          "sender": "海外 Agent 阵营",
+          "icon": "code",
+          "color": "#0284C7",
+          "text": "编程看 Claude Code、OpenAI Codex、Google Antigravity 2.0、Cursor、Copilot 与 AWS Kiro；办公控屏看 Claude Cowork、OpenClaw、Meta Muse 与 Manus 2.0！"
+        },
+        {
+          "role": "left",
+          "sender": "打工人 / 开发者",
+          "icon": "user",
+          "text": "国内大厂的 Agent 工具又卷出哪些王牌？"
+        },
+        {
+          "role": "right",
+          "sender": "国内 Agent 阵营",
+          "icon": "rocket",
+          "color": "#E11D48",
+          "text": "阿里 Qwen Code & QoderWork、字节 Trae / 豆包工作 / 扣子、腾讯 CodeBuddy & WorkBuddy、智谱 AutoGLM、百度文心快码、Kimi Work 与 DeepSeek CUA 全面开战！"
+        }
+      ],
+      "narration": "各家王牌 Agent 一次点名！海外看 Claude Code、Codex、Antigravity、Cursor、Copilot、Kiro，加 Cowork、OpenClaw、Muse 和 Manus；国内看阿里 Qwen Code 与 QoderWork、字节 Trae 豆包工作和扣子、腾讯双 Buddy、智谱 AutoGLM、文心快码、Kimi Work 和 DeepSeek CUA！",
+      "durationSec": 7.5
+    },
+    {
+      "kind": "mg_compare",
+      "transition": "zoom",
+      "tag": "年度最大分水岭 · 物种级进化",
+      "icon": "bolt",
+      "title": "2025 聊天助手 vs 2026 自主 Agent",
+      "subtitle": "短短一年，人工智能彻底完成“从动嘴到动手”的跃迁",
+      "accent": "#F97316",
+      "vsLabel": "VS",
+      "left": {
+        "title": "2025 聊天时代",
+        "subtitle": "你敲一句它回一句",
+        "icon": "warning",
+        "color": "#F43F5E",
+        "positive": false,
+        "points": [
+          "困在对话框里，复制粘贴全靠手",
+          "长文档易截断，推理账单肉疼",
+          "只输出碎片文字或静音短片段"
+        ]
+      },
+      "right": {
+        "title": "2026 Agent 时代",
+        "subtitle": "长出手脚自主交付",
+        "icon": "check",
+        "color": "#10B981",
+        "positive": true,
+        "points": [
+          "直接读屏操作软件，自动写码提测",
+          "百万上下文普惠，思考按需调节",
+          "电影级声画同步加真人全双工对话"
+        ]
+      },
+      "narration": "去年还困在对话框里不停复制粘贴，今年智能体已能直接读屏控软件、自动写码跑项目，还能全双工音视频实时协作！",
+      "durationSec": 5.5
+    },
+    {
+      "kind": "mg_rings",
+      "transition": "fade",
+      "tag": "2026 四大底层拐点",
+      "icon": "chart",
+      "title": "决定未来三年格局的关键进化",
+      "subtitle": "抛开密集版本号，这 4 个趋势已成全行业新底座",
+      "accent": "#38BDF8",
+      "rings": [
+        {
+          "label": "百万窗口普及",
+          "percent": 95,
+          "valueLabel": "1M+",
+          "sub": "1M 上下文成主流旗舰标配",
+          "color": "#38BDF8",
+          "icon": "layers"
+        },
+        {
+          "label": "开源追平闭源",
+          "percent": 92,
+          "valueLabel": "TOP",
+          "sub": "DeepSeek 与 Qwen4 缩小鸿沟",
+          "color": "#34D399",
+          "icon": "spark"
+        },
+        {
+          "label": "控屏干活落地",
+          "percent": 88,
+          "valueLabel": "CUA",
+          "sub": "各家编程+办公 Agent 全面普及",
+          "color": "#C084FC",
+          "icon": "robot"
+        },
+        {
+          "label": "视听双工实时",
+          "percent": 90,
+          "valueLabel": "LIVE",
+          "sub": "Seedance 2.6 与双工语音成熟",
+          "color": "#FB923C",
+          "icon": "bolt"
+        }
+      ],
+      "narration": "总结四大底层拐点：百万上下文普及、开源追平闭源、控屏与办公智能体落地、全双工实时视听成熟！",
+      "durationSec": 5.0
+    },
+    {
+      "kind": "illustration",
+      "layout": "poster",
+      "motion": "zoom_out",
+      "transition": "fade",
+      "tag": "2026 → 2027 · 互动聊聊",
+      "image": "assets/ai-2026-hero.jpg",
+      "title": "你的年度主力 AI\n和 Agent 是哪款？",
+      "subtitle": "点赞收藏，评论区晒出你的日常最强搭档！",
+      "summary": "2027 属于“24 小时数字员工集群”，关注不错过每一波红利",
+      "accent": "#38BDF8",
+      "narration": "这疯狂的一年，你主力用的是哪家 AI 和 Agent 工具？点赞收藏，评论区晒出来！",
+      "footer": "同款 8 页高清图文盘点可搭配收藏",
+      "durationSec": 3.8
+    }
+  ]
+}

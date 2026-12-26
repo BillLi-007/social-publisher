@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "social-publisher"
+version = "4.0.0"
+description = "多平台（小红书 / 抖音 / 可插件化扩展）全媒体声明式创作与持久化自动发布 CLI 工程"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.10"
+authors = [
+    { name = "BillLi-007" },
+]
+keywords = ["xiaohongshu", "douyin", "social-media", "remotion", "playwright", "cli"]
+dependencies = [
+    "playwright>=1.45.0",
+    "Pillow>=10.0.0",
+    "edge-tts>=7.0.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/BillLi-007/social-publisher"
+Repository = "https://github.com/BillLi-007/social-publisher"
+
+[project.scripts]
+social-pub = "social_publisher.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
