@@ -15,6 +15,8 @@ import re
 import time
 from typing import Any, Iterable, Sequence
 
+from social_publisher.browser_common import human_click_point, human_pause
+
 # 匹配单个 #话题 Token（支持中英文、数字、下划线、连字符）
 HASH_TAG_RE = re.compile(r"#([^\s#]+)")
 
@@ -374,6 +376,8 @@ def _collect_visible_topic_candidates(
 
         const pushEl = (el, fromExplicitContainer) => {
             if (!el) return;
+            // 严禁把富文本编辑器自身内部已渲染的话题节点误判为联想菜单候选项
+            if (el.closest('[contenteditable="true"]')) return;
             const style = window.getComputedStyle(el);
             if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity || '1') < 0.1) return;
             const r = el.getBoundingClientRect();
@@ -453,8 +457,8 @@ def _wait_and_pick_hot_topic(
     chosen = candidates[best_idx]
     topic_name = extract_candidate_topic_name(str(chosen.get("text", "")))
     try:
-        page.mouse.click(float(chosen["cx"]), float(chosen["cy"]))
-        page.wait_for_timeout(350)
+        human_click_point(page, float(chosen["cx"]), float(chosen["cy"]), jitter_px=2.0)
+        human_pause(page, 280, 480)
         return topic_name or clean_tag(query)
     except Exception:
         return None
@@ -464,7 +468,7 @@ def _erase_chars(page: Any, count: int) -> None:
     """精准回退指定字符数，用于更换核心词根重新触发平台话题联想。"""
     for _ in range(max(0, count)):
         page.keyboard.press("Backspace")
-        page.wait_for_timeout(20)
+        human_pause(page, 18, 42)
 
 
 def type_tags_with_platform_hot_picker(
@@ -487,7 +491,7 @@ def type_tags_with_platform_hot_picker(
     if ensure_leading_newline:
         page.keyboard.press("Enter")
         page.keyboard.press("Enter")
-        page.wait_for_timeout(200)
+        human_pause(page, 160, 300)
 
     applied: list[str] = []
     used_lower: set[str] = set()
@@ -499,10 +503,10 @@ def type_tags_with_platform_hot_picker(
             continue
 
         # 使用 keyboard.type("#") 真实触发前端 keydown/input 监听器以拉起平台话题弹窗
-        page.keyboard.type("#", delay=40)
-        page.wait_for_timeout(220)
+        page.keyboard.type("#", delay=45)
+        human_pause(page, 180, 320)
         page.keyboard.insert_text(raw_tag)
-        page.wait_for_timeout(280)
+        human_pause(page, 240, 420)
 
         picked = _wait_and_pick_hot_topic(
             page,
@@ -520,10 +524,10 @@ def type_tags_with_platform_hot_picker(
                 if fb.lower() in used_lower:
                     continue
                 _erase_chars(page, current_kw_len)
-                page.wait_for_timeout(120)
+                human_pause(page, 110, 210)
                 page.keyboard.insert_text(fb)
                 current_kw_len = len(fb)
-                page.wait_for_timeout(260)
+                human_pause(page, 220, 380)
                 picked = _wait_and_pick_hot_topic(
                     page,
                     fb,
@@ -539,17 +543,17 @@ def type_tags_with_platform_hot_picker(
                 if current_kw_len != len(raw_tag):
                     _erase_chars(page, current_kw_len)
                     page.keyboard.insert_text(raw_tag)
-                    page.wait_for_timeout(150)
+                    human_pause(page, 120, 220)
 
         if picked:
             applied.append(picked)
             used_lower.add(picked.lower())
             # 部分编辑器点选后不自动补空格，额外轻敲空格确保与下个话题分隔
             page.keyboard.press("Space")
-            page.wait_for_timeout(180)
+            human_pause(page, 160, 290)
         else:
             page.keyboard.press("Space")
-            page.wait_for_timeout(180)
+            human_pause(page, 160, 290)
             applied.append(raw_tag)
             used_lower.add(raw_tag.lower())
 

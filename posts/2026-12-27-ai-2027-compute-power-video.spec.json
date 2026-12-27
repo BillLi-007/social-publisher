@@ -1,0 +1,269 @@
+{
+  "mode": "video",
+  "theme": "glass_aurora",
+  "title": "高端算力收紧后，2027 AI靠什么破局",
+  "tags": ["人工智能", "大模型", "DeepSeek", "科技科普", "程序员", "AIAgent"],
+  "ai_disclosure": "ai_assisted",
+  "content": "最近高端算力芯片与境外云算力的合规门槛再次收紧，2027 年的 AI 基础设施正在发生一次深层换轨。\n\n撇开情绪和口水仗，这期用 2 分钟拆解 3 组公开硬数据，看懂下一阶段算力、电力与开源架构的真实工程逻辑👇\n\n⚡ 3 个核心观察\n1️⃣ 瓶颈从“芯片”蔓延到“电力”：公开能源数据显示，国内单年新增发电装机约 550 GW，配合西部绿电基地，能源供给充沛；北美电网并网排队与高压变压器紧张，倒逼大厂探索自建能源方案。\n2️⃣ 开源与软硬协同跑通闭环：DeepSeek V4.1、Qwen4、GLM-5 靠稀疏 MoE 架构大幅压低推理成本，开源底层算子（TileLang、DeepInfer、FlashMLA）已原生适配昇腾 950 等多硬件平台。\n3️⃣ 给开发者的实在建议：尽快上线“多模型动态路由”，日常任务切高性价比国产模型，复杂难点按需调度旗舰，既省下大笔 API 账单，又能守住业务连续性。\n\n📌 说明：本文基于行业公开技术发布与能源统计整理，仅供科技产业与工程实践参考。2027 你准备怎么搭配开源与闭源模型？评论区交流技术方案👇",
+  "video": {
+    "composition": "XhsDeck916"
+  },
+  "audio": {
+    "mode": "full",
+    "voice": "zh-CN-XiaoxiaoNeural",
+    "rate": "+16%",
+    "bgm": "tech-pulse.mp3",
+    "bgmVolume": 0.26,
+    "bgmDuckVolume": 0.11,
+    "showCaptions": true
+  },
+  "platforms": {
+    "douyin": {
+      "title": "高端算力收紧后，2027 AI靠什么破局？电力与开源！",
+      "composition": "XhsDeck916",
+      "audio_mode": "full",
+      "ai_disclosure": "ai_assisted",
+      "tags": ["人工智能", "大模型", "DeepSeek", "科技科普", "程序员"]
+    }
+  },
+  "brand": "2027 AI INFRASTRUCTURE",
+  "slides": [
+    {
+      "kind": "cover",
+      "tag": "2027 算力架构观察",
+      "icon": "spark",
+      "image": "assets/ai-2027-s6088-hero.jpg",
+      "motion": "zoom_in",
+      "title": "高端算力收紧后\n2027 AI 靠什么破局？",
+      "subtitle": "从芯片供给、电力底座到开源软硬协同，2 分钟看懂硬核逻辑",
+      "accent": "#4F46E5",
+      "narration": "高端算力供给持续收紧，二零二七年的 AI 基础设施正在换轨。不吹不黑，两分钟用公开数据讲透电力、开源和开发者的实操打法。",
+      "footer": "行业公开数据技术解析 · 仅供工程参考",
+      "durationSec": 3.5
+    },
+    {
+      "kind": "mg_flow",
+      "transition": "slide_up",
+      "tag": "变化 01 · 全球算力合规门槛持续收紧",
+      "icon": "shield",
+      "title": "硬件、云算力与设备维护 3 条线同步趋严",
+      "subtitle": "2026 年底全球高端算力供应链出现 3 个明确工程信号",
+      "accent": "#0284C7",
+      "steps": [
+        {
+          "badge": "硬件配额",
+          "icon": "layers",
+          "color": "#4F46E5",
+          "title": "顶配数据中心 GPU 供给门槛提高",
+          "desc": "高带宽旗舰芯片获取受限，次级算力卡的跨区域供应配额也面临更严格审核"
+        },
+        {
+          "badge": "云端算力",
+          "icon": "cloud",
+          "color": "#0284C7",
+          "title": "境外云机房远程调用审查趋严",
+          "desc": "过去依赖第三方海外云节点租用高端集群的捷径成本上升，稳定性明显变差"
+        },
+        {
+          "badge": "设备与数据",
+          "icon": "gear",
+          "color": "#7C3AED",
+          "title": "光刻维护与闭源数据合规边界收紧",
+          "desc": "先进制造设备维护门槛抬高，单纯依赖外部闭源数据的捷径空间大幅缩小"
+        }
+      ],
+      "narration": "先看三个现实变化：第一，顶配数据中心芯片获取更难，次级卡配额审核也更严；第二，借道海外云机房租算力面临更多合规门槛；第三，光刻设备维护和闭源数据调用的边界都在收紧。",
+      "durationSec": 5.8
+    },
+    {
+      "kind": "illustration",
+      "layout": "split",
+      "motion": "ken_burns",
+      "transition": "fade",
+      "tag": "变化 02 · 架构效率与软硬协同突围",
+      "image": "assets/ai-2027-compute-power.jpg",
+      "title": "单靠堆卡不够了：开源算子打通多硬件",
+      "subtitle": "2026 下半年开源社区交出了一套不依赖单一硬件的新解法",
+      "summary": "DeepSeek 开源 TileLang、DeepInfer 原生适配昇腾 950 等国产集群",
+      "points": [
+        "稀疏架构降本：DeepSeek V4.1、Qwen4、GLM-5 把百万上下文推理成本大幅压低",
+        "多硬件训练闭环：智谱 GLM-5 验证全昇腾训练，底层算子栈开源降低迁移难度",
+        "大规模绿电底座：国内西部规划 1 GW / 16 万卡级推理基地，把单位成本继续打低"
+      ],
+      "accent": "#4F46E5",
+      "narration": "重点来了，硬件门槛变高后，开源生态反而跑出了新解法。DeepSeek 和千问靠稀疏架构大幅压低了百万上下文成本，更把底层算子直接开源适配到国产昇腾集群，西部还在铺十六万卡级的绿电底座。",
+      "durationSec": 6.0
+    },
+    {
+      "kind": "bars",
+      "transition": "slide_up",
+      "tag": "变化 03 · 电力成为 AI 算力新硬门槛",
+      "title": "数据中心比拼的，不只是芯片还有兆瓦电力",
+      "subtitle": "公开能源装机统计与算力基建关键参考指标",
+      "accent": "#0284C7",
+      "bars": [
+        {
+          "name": "国内单年新增发电装机（2025 公开统计）",
+          "valueLabel": "约 550 GW（西部绿电充沛）",
+          "percent": 100,
+          "color": "#0EA5E9"
+        },
+        {
+          "name": "北美年均新增发电装机（行业估算）",
+          "valueLabel": "约 50–80 GW（并网排队较长）",
+          "percent": 15,
+          "color": "#6366F1"
+        },
+        {
+          "name": "多模型路由实测 API 账单降幅参考",
+          "valueLabel": "可省约 60%–70% 费用",
+          "percent": 70,
+          "color": "#10B981"
+        },
+        {
+          "name": "大型企业核心流程部署 Agent 比例",
+          "valueLabel": "已突破 40%（麦肯锡参考）",
+          "percent": 45,
+          "color": "#8B5CF6"
+        }
+      ],
+      "narration": "还有一个很容易被忽略的硬指标，就是电。公开统计显示，国内单年新增发电装机约五百五十吉瓦，绿电充足且电价低；而北美电网并网排队和高压变压器短缺，正逼着大厂探索自建电站。",
+      "durationSec": 5.8
+    },
+    {
+      "kind": "mg_compare",
+      "transition": "zoom",
+      "tag": "客观对照 · 两种技术路线的长板与挑战",
+      "icon": "bolt",
+      "title": "高端闭源路线 vs 开源高能效路线",
+      "subtitle": "每种路线都有真实优势，也都有必须攻克的工程难点",
+      "accent": "#4F46E5",
+      "vsLabel": "VS",
+      "left": {
+        "title": "高端闭源路线",
+        "subtitle": "单卡尖端 · 资本密集",
+        "icon": "bolt",
+        "color": "#2563EB",
+        "positive": true,
+        "points": [
+          "优势：顶配集群算力高、软件工具链成熟",
+          "优势：海外企业订阅付费率高，支撑大额研发",
+          "挑战：电网并网周期长、重资本投入盈利承压"
+        ]
+      },
+      "right": {
+        "title": "开源高能效路线",
+        "subtitle": "能源充沛 · 成本普惠",
+        "icon": "rocket",
+        "color": "#059669",
+        "positive": true,
+        "points": [
+          "优势：新增绿电装机充沛，大规模推理成本低",
+          "优势：MIT/Apache 开源模型普及，应用落地快",
+          "挑战：先进制程良率与超万卡互联仍需持续攻坚"
+        ]
+      },
+      "narration": "把两条技术路线的利弊摊开看很清楚：高端闭源路线单卡强、付费率高，但面临电网排队和重资产盈利考验；开源高能效路线电力充沛、推理便宜、落地快，但先进制程良率和超大规模互联还要啃硬骨头。",
+      "durationSec": 6.2
+    },
+    {
+      "kind": "mg_chat",
+      "transition": "slide_up",
+      "tag": "实操建议 · 开发者与团队 2027 怎么调整？",
+      "icon": "message",
+      "title": "3 条落地的工程与效率动作，现在就能用",
+      "subtitle": "少看焦虑文章，把精力放在省账单和提稳定性的具体架构上",
+      "accent": "#059669",
+      "messages": [
+        {
+          "role": "left",
+          "sender": "研发工程师",
+          "icon": "user",
+          "text": "算力供应链波动，我们自己的产品和代码架构该怎么改？"
+        },
+        {
+          "role": "right",
+          "sender": "架构落地建议",
+          "icon": "code",
+          "color": "#4F46E5",
+          "text": "不要把业务绑死在单一模型！搭建多模型动态路由：常规任务走国产高性价比模型，难点再按需切旗舰，账单直降六七成且更稳。"
+        },
+        {
+          "role": "left",
+          "sender": "技术人 / 创作者",
+          "icon": "user",
+          "text": "2027 年哪些具体技术方向和工具机会更扎实？"
+        },
+        {
+          "role": "right",
+          "sender": "实用方向参考",
+          "icon": "rocket",
+          "color": "#059669",
+          "text": "工程师可以深耕国产算子与推理优化、企业私有化部署和液冷算电工程；普通人用好普惠开源模型搭 Agent 工作流，直接把效率变现。"
+        }
+      ],
+      "narration": "那对我们普通开发者和团队来说，现在就能做什么？第一，别把业务绑死在一家接口上，搭一套多模型路由，常规活跑国产高性价比模型，账单能省六七成；第二，盯紧算子优化、私有化部署和算电液冷这些硬需求。",
+      "durationSec": 6.5
+    },
+    {
+      "kind": "mg_rings",
+      "transition": "fade",
+      "tag": "核心小结 · 记住 4 组关键工程参考",
+      "icon": "chart",
+      "title": "2027 AI 基础设施演进的 4 个关键词",
+      "subtitle": "拼单点参数的阶段过去，系统级能效与工程落地成为主线",
+      "accent": "#4F46E5",
+      "rings": [
+        {
+          "label": "绿电底座",
+          "percent": 92,
+          "valueLabel": "550GW",
+          "sub": "国内单年新增发电装机参考",
+          "color": "#0EA5E9",
+          "icon": "bolt"
+        },
+        {
+          "label": "算子开源",
+          "percent": 88,
+          "valueLabel": "多硬件",
+          "sub": "开源推理栈降低硬件锁定",
+          "color": "#4F46E5",
+          "icon": "code"
+        },
+        {
+          "label": "路由降本",
+          "percent": 70,
+          "valueLabel": "60–70%",
+          "sub": "多模型分级调度参考降幅",
+          "color": "#10B981",
+          "icon": "layers"
+        },
+        {
+          "label": "场景落地",
+          "percent": 85,
+          "valueLabel": "Agent",
+          "sub": "自动化工作流成核心提效点",
+          "color": "#8B5CF6",
+          "icon": "rocket"
+        }
+      ],
+      "narration": "总结二零二七的四个工程关键词：充足绿电、多硬件开源算子、多模型路由降本，还有真正能跑起来的 Agent 工作流。",
+      "durationSec": 4.8
+    },
+    {
+      "kind": "illustration",
+      "layout": "poster",
+      "motion": "zoom_out",
+      "transition": "fade",
+      "tag": "技术交流 · 欢迎理性讨论",
+      "image": "assets/ai-2027-s6088-hero.jpg",
+      "title": "2027 你的工作流\n怎么搭配开源与闭源模型？",
+      "subtitle": "欢迎点赞收藏，在评论区分享你的模型路由和省钱经验",
+      "summary": "把便宜好用的算力变成顺手的自动化流程，才是更实在的竞争力",
+      "accent": "#38BDF8",
+      "narration": "把越来越便宜的算力变成顺手的自动化流程，才是普通人更实在的竞争力。明年你打算怎么搭配开源和闭源模型？欢迎在评论区聊聊技术方案。",
+      "footer": "AI 辅助创作 · 欢迎在评论区交流工程实践",
+      "durationSec": 4.0
+    }
+  ]
+}

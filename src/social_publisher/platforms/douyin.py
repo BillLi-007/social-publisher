@@ -21,12 +21,20 @@ from typing import Any
 from PIL import Image
 
 from social_publisher.browser_common import (
+    acquire_target_page,
     close_browser_context,
+    guard_direct_publish,
     has_captcha_or_verify,
+    human_fill_input,
+    human_pause,
+    human_scroll_to_bottom,
     insert_multiline_text,
     open_browser_context,
     save_screenshot,
+    set_file_input_safe,
+    try_apply_ai_disclosure,
 )
+from social_publisher.compliance import record_publish_event
 from social_publisher.linter import run_lint, run_video_lint
 from social_publisher.platforms.base import (
     ImagePublishTask,
@@ -45,6 +53,21 @@ DOUYIN_HOME_URL = "https://creator.douyin.com/creator-micro/home"
 DOUYIN_UPLOAD_VIDEO_URL = "https://creator.douyin.com/creator-micro/content/upload"
 DOUYIN_UPLOAD_IMAGE_URL = "https://creator.douyin.com/creator-micro/content/upload?default-tab=3"
 DEFAULT_DOUYIN_PROFILE_DIR = os.path.join(os.path.expanduser("~"), ".social-publisher", "douyin-profile")
+
+# 抖音创作者服务平台网页端原生 AI 自主声明入口与选项文案
+DOUYIN_AI_DISCLOSURE_ENTRIES: tuple[str, ...] = (
+    "添加声明",
+    "自主声明",
+    "发文助手自主声明",
+    "高级设置",
+    "更多设置",
+)
+DOUYIN_AI_DISCLOSURE_OPTIONS: tuple[str, ...] = (
+    "内容由AI生成",
+    "包含AI合成内容",
+    "由AI生成",
+    "AI生成",
+)
 
 DOUYIN_SPEC = PlatformSpec(
     name="douyin",
@@ -199,9 +222,7 @@ def _fill_douyin_title(page: Any, title: str) -> bool:
     ):
         loc = page.locator(sel)
         if loc.count() > 0 and loc.first.is_visible():
-            loc.first.click()
-            loc.first.fill(title)
-            page.wait_for_timeout(400)
+            human_fill_input(page, loc.first, title)
             return True
     return False
 
@@ -275,8 +296,7 @@ def _try_upload_douyin_cover(page: Any, abs_cover: str) -> bool:
 def _click_douyin_action(page: Any, action: str) -> str:
     """点击抖音底部「发布」或「暂存离开 / 存草稿」按钮。"""
     _dismiss_douyin_popups(page)
-    page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
-    page.wait_for_timeout(600)
+    human_scroll_to_bottom(page)
 
     if action == "draft":
         for label in ("暂存离开", "存草稿", "保存草稿"):
@@ -328,7 +348,7 @@ class DouyinPublisher(PlatformPublisher):
         with sync_playwright() as pw:
             browser, ctx, is_cdp = open_browser_context(pw, p_dir, cdp_url)
             try:
-                page = ctx.pages[0] if ctx.pages else ctx.new_page()
+                page = acquire_target_page(ctx, is_cdp, "creator.douyin.com")
                 page.goto(DOUYIN_HOME_URL, wait_until="domcontentloaded", timeout=30000)
                 page.wait_for_timeout(2500)
                 if not _is_login_page(page):
@@ -349,7 +369,7 @@ class DouyinPublisher(PlatformPublisher):
         with sync_playwright() as pw:
             browser, ctx, is_cdp = open_browser_context(pw, p_dir, cdp_url)
             try:
-                page = ctx.pages[0] if ctx.pages else ctx.new_page()
+                page = acquire_target_page(ctx, is_cdp, "creator.douyin.com")
                 page.goto(DOUYIN_HOME_URL, wait_until="domcontentloaded", timeout=30000)
                 page.wait_for_timeout(2500)
                 logged_in = not _is_login_page(page)
@@ -358,17 +378,64 @@ class DouyinPublisher(PlatformPublisher):
             finally:
                 close_browser_context(browser, ctx, is_cdp)
 
-    def _finish_submit(self, page: Any, action: str, screenshot_path: str, extra: dict[str, Any]) -> int:
+    def _finish_submit(
+        self,
+        page: Any,
+        action: str,
+        screenshot_path: str,
+        extra: dict[str, Any],
+        *,
+        title: str = "",
+        mode: str = "image",
+        ai_disclosure: str = "",
+        ai_disclosure_status: str = "skipped",
+    ) -> int:
+        payload_meta = {
+            "ai_disclosure": ai_disclosure or "none",
+            "ai_disclosure_status": ai_disclosure_status,
+            **extra,
+        }
+
+        # 强合规兜底：要求 AI 声明但未能自动勾选成功时，阻止直发并交由人工核对勾选
+        if action == "publish" and ai_disclosure in ("ai_assisted", "ai_generated") and ai_disclosure_status == "not_found":
+            _dismiss_douyin_popups(page)
+            shot = save_screenshot(page, screenshot_path)
+            print(
+                json.dumps(
+                    {
+                        "platform": "douyin",
+                        "status": "ai_disclosure_manual_required",
+                        "url": page.url,
+                        "screenshot": shot,
+                        "tip": "已要求声明 AI 生成内容，但未自动定位到抖音官方声明控件，已阻止直接发布；请在浏览器中手动勾选「自主声明 → 内容由AI生成」后再发布。",
+                        **payload_meta,
+                    },
+                    ensure_ascii=False,
+                ),
+                flush=True,
+            )
+            if sys.stdin.isatty():
+                input("请在浏览器手动完成 AI 声明勾选与发布后，按 Enter 键关闭窗口...")
+            return 7
+
         if action == "draft":
             hit = _click_douyin_action(page, "draft")
-            page.wait_for_timeout(2000)
+            human_pause(page, 1800, 2400)
             shot = save_screenshot(page, screenshot_path)
-            print(json.dumps({"platform": "douyin", "status": "draft_saved", "click_via": hit, "url": page.url, "screenshot": shot, **extra}, ensure_ascii=False))
+            record_publish_event(
+                platform="douyin",
+                action="draft",
+                mode=mode,
+                title=title,
+                ai_disclosure=ai_disclosure,
+                ai_disclosure_status=ai_disclosure_status,
+            )
+            print(json.dumps({"platform": "douyin", "status": "draft_saved", "click_via": hit, "url": page.url, "screenshot": shot, **payload_meta}, ensure_ascii=False))
             return 0
 
         if action == "publish":
             hit = _click_douyin_action(page, "publish")
-            page.wait_for_timeout(3500)
+            human_pause(page, 3000, 4200)
             verify_triggered = has_captcha_or_verify(page, ("接收短信验证码", "安全验证"))
             if verify_triggered:
                 shot = save_screenshot(page, screenshot_path)
@@ -380,7 +447,7 @@ class DouyinPublisher(PlatformPublisher):
                             "click_via": hit,
                             "screenshot": shot,
                             "tip": "抖音触发了短信验证码/原设备扫码二次校验，请在外部 Chrome 窗口完成验证（最长等待 240s）...",
-                            **extra,
+                            **payload_meta,
                         },
                         ensure_ascii=False,
                     ),
@@ -407,8 +474,17 @@ class DouyinPublisher(PlatformPublisher):
 
             shot = save_screenshot(page, screenshot_path)
             if not success and has_captcha_or_verify(page, ("接收短信验证码", "安全验证")):
-                print(json.dumps({"platform": "douyin", "status": "manual_verify_required", "click_via": hit, "screenshot": shot, **extra}, ensure_ascii=False))
+                print(json.dumps({"platform": "douyin", "status": "manual_verify_required", "click_via": hit, "screenshot": shot, **payload_meta}, ensure_ascii=False))
                 return 4
+            if success:
+                record_publish_event(
+                    platform="douyin",
+                    action="publish",
+                    mode=mode,
+                    title=title,
+                    ai_disclosure=ai_disclosure,
+                    ai_disclosure_status=ai_disclosure_status,
+                )
             print(
                 json.dumps(
                     {
@@ -417,7 +493,7 @@ class DouyinPublisher(PlatformPublisher):
                         "click_via": hit,
                         "url": page.url,
                         "screenshot": shot,
-                        **extra,
+                        **payload_meta,
                     },
                     ensure_ascii=False,
                 )
@@ -433,8 +509,8 @@ class DouyinPublisher(PlatformPublisher):
                     "status": "preview_ready",
                     "url": page.url,
                     "screenshot": shot,
-                    "tip": "抖音内容已填好并停留在发布页，确认无误后可直接点击发布。",
-                    **extra,
+                    "tip": "抖音内容已填好并停留在发布页，请核对内容与官方 AI 声明后手动点击发布。",
+                    **payload_meta,
                 },
                 ensure_ascii=False,
             ),
@@ -445,9 +521,22 @@ class DouyinPublisher(PlatformPublisher):
         return 0
 
     def publish_images(self, task: ImagePublishTask) -> int:
+        gate_err = guard_direct_publish("douyin", task.action, task.allow_direct_publish)
+        if gate_err:
+            print(gate_err, file=sys.stderr)
+            return 6
+
         abs_images = [os.path.abspath(p) for p in task.images]
         if not task.skip_lint:
-            report = run_lint(task.title, task.content, abs_images, tags=task.tags, platform_spec=self.spec)
+            report = run_lint(
+                task.title,
+                task.content,
+                abs_images,
+                tags=task.tags,
+                platform_spec=self.spec,
+                extra_texts=task.extra_texts,
+                ai_disclosure=task.ai_disclosure,
+            )
             if not report.ok or (task.strict_lint and report.warnings):
                 print(json.dumps(report.to_dict(task.strict_lint), ensure_ascii=False, indent=2), file=sys.stderr)
                 return 1
@@ -460,16 +549,17 @@ class DouyinPublisher(PlatformPublisher):
             with sync_playwright() as pw:
                 browser, ctx, is_cdp = open_browser_context(pw, p_dir, task.cdp_url)
                 try:
-                    page = ctx.pages[0] if ctx.pages else ctx.new_page()
-                    page.goto(DOUYIN_UPLOAD_IMAGE_URL, wait_until="domcontentloaded", timeout=30000)
-                    page.wait_for_timeout(2500)
+                    page = acquire_target_page(ctx, is_cdp, "creator.douyin.com")
+                    if "/content/upload" not in (page.url or ""):
+                        page.goto(DOUYIN_UPLOAD_IMAGE_URL, wait_until="domcontentloaded", timeout=30000)
+                    human_pause(page, 1800, 2600)
                     if _is_login_page(page):
                         if not _wait_until_logged_in(page, task.login_timeout):
                             print("ERROR[douyin]: 未完成登录，已中止发布。", file=sys.stderr)
                             return 2
                         if "/content/upload" not in (page.url or ""):
                             page.goto(DOUYIN_UPLOAD_IMAGE_URL, wait_until="domcontentloaded", timeout=30000)
-                            page.wait_for_timeout(2500)
+                            human_pause(page, 2100, 3000)
 
                     _switch_upload_tab(page, "发布图文")
                     try:
@@ -490,11 +580,21 @@ class DouyinPublisher(PlatformPublisher):
                     has_title_field = _fill_douyin_title(page, task.title.strip())
                     body_text = task.content.strip() if has_title_field else f"{task.title.strip()}\n\n{task.content.strip()}"
                     applied_tags = _fill_douyin_description(page, task.title.strip(), body_text, task.tags)
+                    ai_status = try_apply_ai_disclosure(
+                        page,
+                        ai_disclosure=task.ai_disclosure,
+                        entry_labels=DOUYIN_AI_DISCLOSURE_ENTRIES,
+                        option_labels=DOUYIN_AI_DISCLOSURE_OPTIONS,
+                    )
                     return self._finish_submit(
                         page,
                         task.action,
                         task.screenshot_path,
                         {"mode": "image", "converted_webp": len(temp_files), "applied_tags": applied_tags},
+                        title=task.title.strip(),
+                        mode="image",
+                        ai_disclosure=task.ai_disclosure,
+                        ai_disclosure_status=ai_status,
                     )
                 finally:
                     close_browser_context(browser, ctx, is_cdp)
@@ -503,10 +603,24 @@ class DouyinPublisher(PlatformPublisher):
                 tf.unlink(missing_ok=True)
 
     def publish_video(self, task: VideoPublishTask) -> int:
+        gate_err = guard_direct_publish("douyin", task.action, task.allow_direct_publish)
+        if gate_err:
+            print(gate_err, file=sys.stderr)
+            return 6
+
         abs_video = os.path.abspath(task.video_path)
         abs_cover = os.path.abspath(task.cover_path) if task.cover_path else ""
         if not task.skip_lint:
-            report = run_video_lint(task.title, task.content, abs_video, abs_cover, tags=task.tags, platform_spec=self.spec)
+            report = run_video_lint(
+                task.title,
+                task.content,
+                abs_video,
+                abs_cover,
+                tags=task.tags,
+                platform_spec=self.spec,
+                extra_texts=task.extra_texts,
+                ai_disclosure=task.ai_disclosure,
+            )
             if not report.ok or (task.strict_lint and report.warnings):
                 print(json.dumps(report.to_dict(task.strict_lint), ensure_ascii=False, indent=2), file=sys.stderr)
                 return 1
@@ -517,16 +631,17 @@ class DouyinPublisher(PlatformPublisher):
         with sync_playwright() as pw:
             browser, ctx, is_cdp = open_browser_context(pw, p_dir, task.cdp_url)
             try:
-                page = ctx.pages[0] if ctx.pages else ctx.new_page()
-                page.goto(DOUYIN_UPLOAD_VIDEO_URL, wait_until="domcontentloaded", timeout=30000)
-                page.wait_for_timeout(2500)
+                page = acquire_target_page(ctx, is_cdp, "creator.douyin.com")
+                if "/content/upload" not in (page.url or ""):
+                    page.goto(DOUYIN_UPLOAD_VIDEO_URL, wait_until="domcontentloaded", timeout=30000)
+                human_pause(page, 1800, 2600)
                 if _is_login_page(page):
                     if not _wait_until_logged_in(page, task.login_timeout):
                         print("ERROR[douyin]: 未完成登录，已中止发布。", file=sys.stderr)
                         return 2
                     if "/content/upload" not in (page.url or ""):
                         page.goto(DOUYIN_UPLOAD_VIDEO_URL, wait_until="domcontentloaded", timeout=30000)
-                        page.wait_for_timeout(2500)
+                        human_pause(page, 2100, 3000)
 
                 _switch_upload_tab(page, "发布视频")
                 try:
@@ -537,7 +652,7 @@ class DouyinPublisher(PlatformPublisher):
                 for sel in ('input[type="file"][accept*="video"]', 'input[type="file"]'):
                     loc = page.locator(sel)
                     if loc.count() > 0:
-                        loc.first.set_input_files(abs_video)
+                        set_file_input_safe(page, loc.first, abs_video, is_cdp)
                         uploaded = True
                         break
                 if not uploaded:
@@ -548,11 +663,21 @@ class DouyinPublisher(PlatformPublisher):
                 has_title_field = _fill_douyin_title(page, task.title.strip())
                 body_text = task.content.strip() if has_title_field else f"{task.title.strip()}\n\n{task.content.strip()}"
                 applied_tags = _fill_douyin_description(page, task.title.strip(), body_text, task.tags)
+                ai_status = try_apply_ai_disclosure(
+                    page,
+                    ai_disclosure=task.ai_disclosure,
+                    entry_labels=DOUYIN_AI_DISCLOSURE_ENTRIES,
+                    option_labels=DOUYIN_AI_DISCLOSURE_OPTIONS,
+                )
                 return self._finish_submit(
                     page,
                     task.action,
                     task.screenshot_path,
                     {"mode": "video", "cover_applied": cover_applied, "applied_tags": applied_tags},
+                    title=task.title.strip(),
+                    mode="video",
+                    ai_disclosure=task.ai_disclosure,
+                    ai_disclosure_status=ai_status,
                 )
             finally:
                 close_browser_context(browser, ctx, is_cdp)

@@ -26,24 +26,59 @@ from pathlib import Path
 from typing import Any
 
 from social_publisher.audio_pipeline import VALID_AUDIO_MODES, VALID_CAPTION_STYLES, prepare_audio_props
+from social_publisher.browser_common import guard_direct_publish
+from social_publisher.compliance import (
+    VALID_AI_DISCLOSURES,
+    extract_spec_texts,
+    normalize_ai_disclosure,
+    resolve_ai_disclosure,
+    spec_uses_ai_synthesis,
+)
 from social_publisher.cover_stitcher import StitchCardSpec, StitchCoverConfig, parse_crop, render_stitched_cover
 from social_publisher.linter import run_lint, run_video_lint
 from social_publisher.platforms import list_platforms, resolve_platforms
 from social_publisher.platforms.base import ImagePublishTask, PlatformPublisher, VideoPublishTask
-from social_publisher.renderer import PROJECT_ROOT, render_cards_from_spec
+from social_publisher.quote_card import build_subtitle_quote_image
+from social_publisher.renderer import PROJECT_ROOT, THEMES, render_cards_from_spec
 from social_publisher.sfx_library import list_builtin_sfx
+from social_publisher.silence_trimmer import (
+    VALID_NLE_EXPORTS,
+    VALID_TRIM_BACKENDS,
+    TrimSilenceConfig,
+    trim_media_silence,
+)
+from social_publisher.spec_scaffold import (
+    TrendItem,
+    apply_spec_overrides,
+    build_spec_from_image_dir,
+    build_spec_from_trends,
+    parse_trend_source,
+)
 from social_publisher.topics import normalize_tags, parse_cli_tags
 from social_publisher.video_presets import list_video_style_presets
-from social_publisher.video_qa import generate_contact_sheet, slice_spec_for_preview
+from social_publisher.video_qa import (
+    compose_stills_sheet,
+    generate_contact_sheet,
+    inspect_video_delivery,
+    normalize_video_loudness,
+    slice_spec_for_preview,
+)
 
 VIDEO_STUDIO_DIR = PROJECT_ROOT / "video-studio"
 
 
-def _load_spec(spec_path: str) -> tuple[dict[str, Any], Path]:
+def _load_spec(
+    spec_path: str,
+    *,
+    set_items: list[str] | tuple[str, ...] = (),
+    params_json: str = "",
+) -> tuple[dict[str, Any], Path]:
     path = Path(spec_path).resolve()
     if not path.is_file():
         raise FileNotFoundError(f"spec 文件不存在: {path}")
     data = json.loads(path.read_text(encoding="utf-8"))
+    if set_items or params_json:
+        data = apply_spec_overrides(data, set_items, params_json=params_json)
     return data, path
 
 
@@ -74,17 +109,34 @@ def _resolve_tags_from_spec(spec: dict[str, Any], ov: dict[str, Any]) -> tuple[s
     return ()
 
 
-def _resolve_images_from_spec(spec: dict[str, Any], spec_path: Path, out_dir: str, *, render_now: bool) -> list[str]:
+def _resolve_images_from_spec(
+    spec: dict[str, Any],
+    spec_path: Path,
+    out_dir: str,
+    *,
+    render_now: bool,
+    layout_report: list[dict[str, Any]] | None = None,
+    strict_layout: bool = False,
+) -> list[str]:
     if spec.get("cards"):
         target_dir = Path(out_dir).resolve() if out_dir else (spec_path.parent / f"{spec_path.stem}_cards")
         if render_now:
-            return render_cards_from_spec(spec, target_dir, base_dir=spec_path.parent)
+            return render_cards_from_spec(
+                spec,
+                target_dir,
+                base_dir=spec_path.parent,
+                layout_report=layout_report,
+                strict_layout=strict_layout,
+            )
         resolved: list[str] = []
         for idx, card in enumerate(spec["cards"], start=1):
             c_type = str(card.get("type", "")).lower()
             if c_type == "image":
                 p = Path(str(card.get("path", "")))
                 resolved.append(str(p if p.is_absolute() else (spec_path.parent / p).resolve()))
+            elif c_type == "subtitle_quote":
+                fname = str(card.get("filename") or f"{idx:02d}-subtitle-quote.png")
+                resolved.append(str(target_dir / fname))
             else:
                 ext = "webp" if c_type == "animated_webp" else "png"
                 fname = str(card.get("filename") or f"{idx:02d}-{c_type}.{ext}")
@@ -107,6 +159,96 @@ def _resolve_cli_content(content: str, content_file: str) -> str:
     return content
 
 
+def render_remotion_stills(
+    video_spec_path: Path,
+    out_dir: Path,
+    *,
+    composition: str = "XhsDeck34",
+    audio_mode_override: str = "",
+    spec_override: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """秒级关键帧静图预审：复用单次 bundle 与单个浏览器实例直出每镜黄金帧并拼合成审核大图。"""
+    if not VIDEO_STUDIO_DIR.is_dir():
+        raise FileNotFoundError(f"Remotion 工程目录不存在：{VIDEO_STUDIO_DIR}")
+    node_bin = shutil.which("node") or shutil.which("node.exe")
+    if not node_bin:
+        raise RuntimeError("未找到 node，请确认已安装 Node.js")
+    stills_script = VIDEO_STUDIO_DIR / "scripts" / "render-stills.mjs"
+    if not stills_script.is_file():
+        raise FileNotFoundError(f"缺少 Remotion 批量关键帧脚本：{stills_script}")
+
+    resolved_spec_path = video_spec_path.resolve()
+    spec = spec_override if spec_override is not None else _load_spec(str(resolved_spec_path))[0]
+    # 静图预审默认用 silent 跳过耗时 TTS 合成（若用户显式传了 audio_mode 则尊重用户选择）
+    effective_mode = audio_mode_override or "silent"
+    audio_job = prepare_audio_props(spec, resolved_spec_path, audio_mode_override=effective_mode)
+    manifest_path = audio_job.resolved_props_path.with_name(f"{audio_job.resolved_props_path.stem}_stills.json")
+    try:
+        props = json.loads(audio_job.resolved_props_path.read_text(encoding="utf-8"))
+        slides = props.get("slides") or []
+        fps = 30
+        out_dir.mkdir(parents=True, exist_ok=True)
+
+        stills_entries: list[tuple[str, Path]] = []
+        still_paths: list[str] = []
+        targets: list[dict[str, Any]] = []
+        cursor_frame = 0
+        for idx, slide in enumerate(slides, start=1):
+            dur_sec = max(1.0, float(slide.get("durationSec") or 3.5))
+            slide_frames = max(15, int(round(dur_sec * fps)))
+            # 取该分镜 55% 处作为黄金帧，避开开场入场过渡与收尾退场
+            target_frame = cursor_frame + max(1, int(round(slide_frames * 0.55)))
+            cursor_frame += slide_frames
+
+            kind = str(slide.get("kind") or "slide")
+            png_path = (out_dir / f"still-{idx:02d}-{kind}-f{target_frame}.png").resolve()
+            targets.append({"frame": target_frame, "output": str(png_path)})
+            stills_entries.append((f"#{idx:02d} {kind} · f{target_frame}", png_path))
+            still_paths.append(str(png_path))
+
+        manifest_path.write_text(
+            json.dumps(
+                {
+                    "composition": composition,
+                    "propsPath": str(audio_job.resolved_props_path.resolve()),
+                    "targets": targets,
+                },
+                ensure_ascii=False,
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        proc = subprocess.run(
+            [node_bin, str(stills_script), str(manifest_path)],
+            cwd=str(VIDEO_STUDIO_DIR),
+            check=False,
+        )
+        if proc.returncode != 0:
+            raise RuntimeError(f"Remotion 批量关键帧渲染失败，退出码={proc.returncode}")
+
+        sheet_path = ""
+        if stills_entries:
+            sheet_out = (out_dir / f"{resolved_spec_path.stem}_{composition}_stills_sheet.png").resolve()
+            compose_stills_sheet(
+                stills_entries,
+                sheet_out,
+                header_title=f"Stills Preview  |  {resolved_spec_path.name}  |  {composition}",
+            )
+            sheet_path = str(sheet_out)
+
+        return {
+            "mode": "stills",
+            "composition": composition,
+            "still_count": len(still_paths),
+            "stills": still_paths,
+            "stills_sheet": sheet_path,
+            "estimated_duration_sec": audio_job.total_duration_sec,
+        }
+    finally:
+        manifest_path.unlink(missing_ok=True)
+        audio_job.cleanup()
+
+
 def render_remotion_video(
     video_spec_path: Path,
     output_mp4: Path,
@@ -115,15 +257,18 @@ def render_remotion_video(
     audio_mode_override: str = "",
     preview_sec: float = 0.0,
     contact_sheet: bool = False,
+    normalize_loudness: bool = False,
+    spec_override: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """调用音频编排 + Remotion video-studio 渲染竖屏/横屏动画 MP4（支持样片快速裁剪与 Contact Sheet 质检）。"""
+    """调用音频编排 + Remotion video-studio 渲染竖屏/横屏动画 MP4（支持样片快速裁剪、Contact Sheet 质检与 BS.1770-4 响度母带）。"""
     if not VIDEO_STUDIO_DIR.is_dir():
         raise FileNotFoundError(f"Remotion 工程目录不存在：{VIDEO_STUDIO_DIR}")
     npx_bin = shutil.which("npx") or shutil.which("npx.cmd")
     if not npx_bin:
         raise RuntimeError("未找到 npx，请确认已安装 Node.js")
 
-    spec, resolved_spec_path = _load_spec(str(video_spec_path))
+    resolved_spec_path = video_spec_path.resolve()
+    spec = spec_override if spec_override is not None else _load_spec(str(resolved_spec_path))[0]
     sliced_spec, preview_meta = slice_spec_for_preview(spec, preview_sec)
     audio_job = prepare_audio_props(sliced_spec, resolved_spec_path, audio_mode_override=audio_mode_override)
     try:
@@ -141,6 +286,17 @@ def render_remotion_video(
         proc = subprocess.run(cmd, cwd=str(VIDEO_STUDIO_DIR), check=False)
         if proc.returncode != 0:
             raise RuntimeError(f"Remotion 渲染失败，退出码={proc.returncode}")
+
+        # 可选 BS.1770-4 响度母带归一（无损透传视频流，标准化音频至 -14 LUFS / -1.5 dBTP）
+        audio_cfg = spec.get("audio") if isinstance(spec.get("audio"), dict) else {}
+        should_master = bool(normalize_loudness or audio_cfg.get("normalizeLoudness", False))
+        loudness_master: dict[str, Any] | None = None
+        if should_master and audio_job.audio_mode != "silent":
+            loudness_master = normalize_video_loudness(
+                output_mp4.resolve(),
+                target_lufs=float(audio_cfg.get("loudnessTargetLufs", -14.0)),
+                true_peak=float(audio_cfg.get("loudnessTruePeak", -1.5)),
+            )
 
         contact_sheet_path = ""
         if contact_sheet:
@@ -160,6 +316,8 @@ def render_remotion_video(
         }
         if preview_meta.get("preview_applied"):
             result["preview"] = preview_meta
+        if loudness_master is not None:
+            result["loudness_master"] = loudness_master
         if contact_sheet_path:
             result["contact_sheet"] = contact_sheet_path
         return result
@@ -174,15 +332,35 @@ def _cmd_platforms(_args: argparse.Namespace) -> int:
 
 
 def _cmd_render(args: argparse.Namespace) -> int:
-    spec, spec_path = _load_spec(args.spec)
+    spec, spec_path = _load_spec(args.spec, set_items=args.set_items, params_json=args.params_json)
     out_dir = Path(args.out_dir).resolve() if args.out_dir else (spec_path.parent / f"{spec_path.stem}_cards")
-    images = render_cards_from_spec(spec, out_dir, base_dir=spec_path.parent)
-    print(json.dumps({"ok": True, "out_dir": str(out_dir), "images": images}, ensure_ascii=False, indent=2))
+    layout_report: list[dict[str, Any]] = []
+    images = render_cards_from_spec(
+        spec,
+        out_dir,
+        base_dir=spec_path.parent,
+        layout_report=layout_report,
+        strict_layout=bool(args.strict_layout),
+    )
+    layout_ok = all(item.get("ok", True) for item in layout_report)
+    print(
+        json.dumps(
+            {
+                "ok": layout_ok,
+                "out_dir": str(out_dir),
+                "images": images,
+                "layout_validation": layout_report,
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
     return 0
 
 
 def _cmd_assets(_args: argparse.Namespace) -> int:
     payload = {
+        "card_themes": list(THEMES.keys()),
         "sfx": list_builtin_sfx(),
         "video_style_presets": list_video_style_presets(),
         "caption_styles": list(VALID_CAPTION_STYLES),
@@ -202,15 +380,32 @@ def _cmd_assets(_args: argparse.Namespace) -> int:
             "desk",
         ],
         "stickman_accessories": ["none", "red_beanie", "glasses", "tie", "crown", "cape"],
+        "trim_silence": {
+            "backends": list(VALID_TRIM_BACKENDS),
+            "auto_editor_installed": bool(shutil.which("auto-editor")),
+            "nle_exports": [x for x in VALID_NLE_EXPORTS if x],
+        },
     }
     print(json.dumps(payload, ensure_ascii=False, indent=2))
     return 0
 
 
 def _cmd_render_video(args: argparse.Namespace) -> int:
-    spec_path = Path(args.spec).resolve()
-    if not spec_path.is_file():
-        raise FileNotFoundError(f"视频 spec 文件不存在: {spec_path}")
+    spec, spec_path = _load_spec(args.spec, set_items=args.set_items, params_json=args.params_json)
+    if args.stills:
+        stills_dir = Path(args.out).resolve() if args.out else (spec_path.parent / f"{spec_path.stem}_stills")
+        if stills_dir.suffix.lower() in (".mp4", ".mov", ".png"):
+            stills_dir = stills_dir.parent / f"{stills_dir.stem}_stills"
+        info = render_remotion_stills(
+            spec_path,
+            stills_dir,
+            composition=args.composition,
+            audio_mode_override=args.audio_mode,
+            spec_override=spec,
+        )
+        print(json.dumps({"ok": True, **info}, ensure_ascii=False, indent=2))
+        return 0
+
     out_mp4 = Path(args.out).resolve() if args.out else (spec_path.parent / f"{spec_path.stem}.mp4")
     info = render_remotion_video(
         spec_path,
@@ -219,6 +414,8 @@ def _cmd_render_video(args: argparse.Namespace) -> int:
         audio_mode_override=args.audio_mode,
         preview_sec=float(args.preview_sec or 0.0),
         contact_sheet=bool(args.contact_sheet),
+        normalize_loudness=bool(args.normalize_loudness),
+        spec_override=spec,
     )
     print(json.dumps({"ok": True, **info}, ensure_ascii=False, indent=2))
     return 0
@@ -231,11 +428,14 @@ def _cmd_lint(args: argparse.Namespace) -> int:
 
     for pub in publishers:
         if args.spec:
-            spec, spec_path = _load_spec(args.spec)
+            spec, spec_path = _load_spec(args.spec, set_items=args.set_items, params_json=args.params_json)
             ov = _platform_override(spec, pub.spec.name)
             title = str(ov.get("title") or spec.get("title", ""))
             content = str(ov.get("content") or _resolve_content_from_spec(spec, spec_path))
             tags = _resolve_tags_from_spec(spec, ov)
+            extra_texts = extract_spec_texts(spec)
+            ai_disclosure = resolve_ai_disclosure(spec, ov, args.ai_disclosure)
+            uses_ai = spec_uses_ai_synthesis(spec)
             if spec.get("mode") == "video" or spec.get("video"):
                 vid_cfg = spec.get("video", {})
                 vid_path = str(vid_cfg.get("path", "") if isinstance(vid_cfg, dict) else vid_cfg)
@@ -248,6 +448,9 @@ def _cmd_lint(args: argparse.Namespace) -> int:
                     tags=tags,
                     check_files=bool(vid_path),
                     platform_spec=pub.spec,
+                    extra_texts=extra_texts,
+                    ai_disclosure=ai_disclosure,
+                    uses_ai_synthesis=uses_ai,
                 )
             else:
                 has_cards = bool(spec.get("cards"))
@@ -259,6 +462,9 @@ def _cmd_lint(args: argparse.Namespace) -> int:
                     tags=tags,
                     check_image_files=not has_cards,
                     platform_spec=pub.spec,
+                    extra_texts=extra_texts,
+                    ai_disclosure=ai_disclosure,
+                    uses_ai_synthesis=uses_ai,
                 )
         else:
             if not args.title or not args.images:
@@ -266,7 +472,15 @@ def _cmd_lint(args: argparse.Namespace) -> int:
                 return 1
             content = _resolve_cli_content(args.content, args.content_file)
             cli_tags = parse_cli_tags(args.tags)
-            report = run_lint(args.title, content, args.images, tags=cli_tags, platform_spec=pub.spec)
+            ai_disclosure = normalize_ai_disclosure(args.ai_disclosure) if args.ai_disclosure else ""
+            report = run_lint(
+                args.title,
+                content,
+                args.images,
+                tags=cli_tags,
+                platform_spec=pub.spec,
+                ai_disclosure=ai_disclosure,
+            )
 
         d = report.to_dict(strict=args.strict)
         reports.append(d)
@@ -289,6 +503,9 @@ def _run_video_for_platform(
     title = str(ov.get("title") or spec.get("title", "")).strip()
     content = str(ov.get("content") or _resolve_content_from_spec(spec, spec_path)).strip()
     tags = _resolve_tags_from_spec(spec, ov)
+    extra_texts = tuple(extract_spec_texts(spec))
+    ai_disclosure = resolve_ai_disclosure(spec, ov, args.ai_disclosure)
+    uses_ai = spec_uses_ai_synthesis(spec)
     vid_cfg = spec.get("video", {}) if isinstance(spec.get("video"), dict) else {"path": spec.get("video")}
 
     # 未显式指定画幅时，自动按平台最佳比例渲染（xhs=3:4, douyin=9:16）
@@ -310,6 +527,8 @@ def _run_video_for_platform(
                 audio_mode_override=audio_mode,
                 preview_sec=float(args.preview_sec or 0.0),
                 contact_sheet=bool(args.contact_sheet),
+                normalize_loudness=bool(args.normalize_loudness),
+                spec_override=spec,
             )
 
     cover_raw = ov.get("cover") or (vid_cfg.get("cover") if isinstance(vid_cfg, dict) else "")
@@ -318,7 +537,17 @@ def _run_video_for_platform(
         rc = Path(str(cover_raw))
         cover_path = str(rc if rc.is_absolute() else (spec_path.parent / rc).resolve())
 
-    report = run_video_lint(title, content, str(video_path), cover_path, tags=tags, platform_spec=pub.spec)
+    report = run_video_lint(
+        title,
+        content,
+        str(video_path),
+        cover_path,
+        tags=tags,
+        platform_spec=pub.spec,
+        extra_texts=extra_texts,
+        ai_disclosure=ai_disclosure,
+        uses_ai_synthesis=uses_ai,
+    )
     print(
         json.dumps(
             {
@@ -352,13 +581,24 @@ def _run_video_for_platform(
             screenshot_path=screenshot,
             strict_lint=args.strict_lint,
             skip_lint=True,
+            ai_disclosure=ai_disclosure,
+            allow_direct_publish=bool(args.confirm_direct_publish),
+            extra_texts=extra_texts,
         )
     )
 
 
 def _cmd_run(args: argparse.Namespace) -> int:
-    spec, spec_path = _load_spec(args.spec)
+    spec, spec_path = _load_spec(args.spec, set_items=args.set_items, params_json=args.params_json)
     publishers = resolve_platforms(args.platform)
+
+    # 在耗时渲染前优先执行直发合规门禁，避免渲染完才因缺少二次确认中止
+    for pub in publishers:
+        gate_err = guard_direct_publish(pub.spec.name, args.action, bool(args.confirm_direct_publish))
+        if gate_err:
+            print(gate_err, file=sys.stderr)
+            return 6
+
     out_dir = Path(args.out_dir).resolve() if args.out_dir else (spec_path.parent / f"{spec_path.stem}_out")
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -372,17 +612,43 @@ def _cmd_run(args: argparse.Namespace) -> int:
         return rc_final
 
     # 图文模式：渲染一次高清卡片，按各平台规则分别预检并分发
-    images = _resolve_images_from_spec(spec, spec_path, str(out_dir), render_now=not args.no_render)
+    layout_report: list[dict[str, Any]] = []
+    images = _resolve_images_from_spec(
+        spec,
+        spec_path,
+        str(out_dir),
+        render_now=not args.no_render,
+        layout_report=layout_report,
+        strict_layout=bool(args.strict_layout),
+    )
+    extra_texts = tuple(extract_spec_texts(spec))
+    uses_ai = spec_uses_ai_synthesis(spec)
     rc_final = 0
     for pub in publishers:
         ov = _platform_override(spec, pub.spec.name)
         title = str(ov.get("title") or spec.get("title", "")).strip()
         content = str(ov.get("content") or _resolve_content_from_spec(spec, spec_path)).strip()
         tags = _resolve_tags_from_spec(spec, ov)
-        report = run_lint(title, content, images, tags=tags, platform_spec=pub.spec)
+        ai_disclosure = resolve_ai_disclosure(spec, ov, args.ai_disclosure)
+        report = run_lint(
+            title,
+            content,
+            images,
+            tags=tags,
+            platform_spec=pub.spec,
+            extra_texts=extra_texts,
+            ai_disclosure=ai_disclosure,
+            uses_ai_synthesis=uses_ai,
+        )
         print(
             json.dumps(
-                {"stage": "render_and_lint", "platform": pub.spec.name, "images": images, "lint": report.to_dict(args.strict_lint)},
+                {
+                    "stage": "render_and_lint",
+                    "platform": pub.spec.name,
+                    "images": images,
+                    "layout_validation": layout_report,
+                    "lint": report.to_dict(args.strict_lint),
+                },
                 ensure_ascii=False,
                 indent=2,
             )
@@ -407,6 +673,9 @@ def _cmd_run(args: argparse.Namespace) -> int:
                 screenshot_path=screenshot,
                 strict_lint=args.strict_lint,
                 skip_lint=True,
+                ai_disclosure=ai_disclosure,
+                allow_direct_publish=bool(args.confirm_direct_publish),
+                extra_texts=extra_texts,
             )
         )
         if rc != 0:
@@ -436,6 +705,141 @@ def _cmd_stitch_cover(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_init_spec(args: argparse.Namespace) -> int:
+    """从 TrendRadar 热点导出或手工主题一键生成声明式 spec.json 草案。"""
+    items: list[TrendItem] = []
+    if args.from_trend:
+        items = parse_trend_source(args.from_trend, top_k=int(args.top_k))
+    cli_tags = parse_cli_tags(args.tags) if args.tags else []
+    spec = build_spec_from_trends(
+        items,
+        topic=args.topic,
+        theme=args.theme,
+        mode=args.mode,
+        tags=cli_tags,
+        ai_disclosure=args.ai_disclosure,
+    )
+    out_path = Path(args.out).resolve()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(spec, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(
+        json.dumps(
+            {
+                "ok": True,
+                "spec": str(out_path),
+                "mode": args.mode,
+                "theme": args.theme,
+                "trend_count": len(items),
+                "title": spec.get("title", ""),
+                "tags": spec.get("tags", []),
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
+    return 0
+
+
+def _cmd_import_cards(args: argparse.Namespace) -> int:
+    """将 baoyu-xhs-images 等外部生成的图片目录一键打包为 spec.json。"""
+    out_path = Path(args.out).resolve()
+    body = _resolve_cli_content(args.content, args.content_file)
+    cli_tags = parse_cli_tags(args.tags) if args.tags else []
+    spec = build_spec_from_image_dir(
+        args.images_dir,
+        out_spec_path=out_path,
+        title=args.title,
+        content=body,
+        tags=cli_tags,
+        ai_disclosure=args.ai_disclosure,
+    )
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(spec, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(
+        json.dumps(
+            {
+                "ok": True,
+                "spec": str(out_path),
+                "card_count": len(spec.get("cards", [])),
+                "title": spec.get("title", ""),
+                "tags": spec.get("tags", []),
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
+    return 0
+
+
+def _cmd_trim_silence(args: argparse.Namespace) -> int:
+    """裁剪视频或口播音频中的静音段（优先 auto-editor，未装时自动回退 FFmpeg）。"""
+    src = Path(args.input).resolve()
+    out_p = Path(args.out).resolve() if args.out else src.with_name(f"{src.stem}_trimmed{src.suffix}")
+    cfg = TrimSilenceConfig(
+        threshold_db=float(args.threshold_db),
+        min_silence_sec=float(args.min_silence),
+        margin_sec=float(args.margin),
+        backend=args.backend,
+        export_format=args.export,
+    )
+    res = trim_media_silence(src, out_p, cfg)
+    print(json.dumps({"ok": True, **res.to_dict()}, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _cmd_quote_card(args: argparse.Namespace) -> int:
+    """基于原视频精准抽帧拼接电影感原生字幕金句长图（不做 OCR 重绘）。"""
+    keywords = [k.strip() for k in args.keywords.split(",") if k.strip()] if args.keywords else []
+    line_indices = [int(x.strip()) for x in args.lines.split(",") if x.strip()] if args.lines else []
+    res = build_subtitle_quote_image(
+        args.video,
+        args.out,
+        timestamps=args.timestamps or (),
+        subtitle_file=args.srt or None,
+        keywords=keywords,
+        line_indices=line_indices,
+        start_sec=args.start_sec,
+        end_sec=args.end_sec,
+        max_frames=int(args.max_frames),
+        subtitle_band_ratio=float(args.band_ratio),
+        target_width=int(args.width),
+        header_title=args.title,
+        footer_note=args.footer,
+    )
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _cmd_qa_video(args: argparse.Namespace) -> int:
+    """对成片执行 BS.1770-4 响度、音画同步、黑帧与长静音离线 QA 质检，可选一键响度母带归一。"""
+    vid = Path(args.video).resolve()
+    master_info: dict[str, Any] | None = None
+    target_video = vid
+    if args.normalize_loudness:
+        out_p = Path(args.out).resolve() if args.out else vid
+        master_info = normalize_video_loudness(
+            vid,
+            out_p,
+            target_lufs=float(args.target_lufs),
+            true_peak=float(args.true_peak),
+        )
+        target_video = Path(master_info["output"])
+
+    report = inspect_video_delivery(
+        target_video,
+        target_lufs=float(args.target_lufs),
+        max_true_peak=float(args.max_true_peak),
+        max_silence_sec=float(args.max_silence),
+        sample_frames=int(args.sample_frames),
+    )
+    if master_info is not None:
+        report["loudness_master"] = master_info
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    if not report["ok"] or (args.strict and not report["clean"]):
+        return 1
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="social-publisher：多平台全媒体声明式创作与持久化发布 CLI")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -454,25 +858,47 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--audio-mode", choices=("", *VALID_AUDIO_MODES), default="", help="视频音频模式覆盖：silent/bgm/voiceover/full")
     p_run.add_argument("--preview-sec", type=float, default=0.0, help="可选：仅渲染前 N 秒样片（如 20）用于快速审核")
     p_run.add_argument("--contact-sheet", action="store_true", help="渲染完成后自动输出关键帧 Contact Sheet 质检拼图")
+    p_run.add_argument("--normalize-loudness", action="store_true", help="视频渲染后执行 BS.1770-4 响度母带归一（-14 LUFS）")
+    p_run.add_argument("--set", dest="set_items", action="append", default=[], help="模板参数覆盖（可重复）：如 --set theme=swiss_editorial --set audio.bpm=120")
+    p_run.add_argument("--params-json", default="", help="可选：批量参数覆盖 JSON 字符串或 JSON 文件路径")
     p_run.add_argument("--profile-dir", default="", help="可选：覆盖平台默认持久化 Chrome 目录")
     p_run.add_argument("--cdp-url", default="")
     p_run.add_argument("--login-timeout", type=int, default=180)
     p_run.add_argument("--screenshot", default="")
     p_run.add_argument("--strict-lint", action="store_true")
+    p_run.add_argument("--strict-layout", action="store_true", help="图卡 DOM 检测到溢出/裁切时直接阻断")
+    p_run.add_argument(
+        "--ai-disclosure",
+        choices=("", *VALID_AI_DISCLOSURES),
+        default="",
+        help="覆盖官方 AI 合成自主声明：none | ai_assisted | ai_generated",
+    )
+    p_run.add_argument(
+        "--confirm-direct-publish",
+        action="store_true",
+        help="显式二次确认放行 --action publish 直发（默认禁止无人值守直发，建议先用 draft 或 preview）",
+    )
 
     # 2) 渲染图文/图表/插画/动态WEBP
-    p_ren = sub.add_parser("render", help="根据 spec.json 渲染全部 3:4 PNG / ECharts / 插画 / 动态 WEBP")
+    p_ren = sub.add_parser("render", help="根据 spec.json 渲染全部 3:4 PNG / ECharts / 插画 / 字幕金句长图 / 动态 WEBP")
     p_ren.add_argument("spec")
     p_ren.add_argument("--out-dir", default="")
+    p_ren.add_argument("--strict-layout", action="store_true", help="图卡 DOM 检测到溢出/裁切时直接报错退出")
+    p_ren.add_argument("--set", dest="set_items", action="append", default=[], help="模板参数覆盖：如 --set theme=swiss_editorial")
+    p_ren.add_argument("--params-json", default="", help="可选：批量参数覆盖 JSON 字符串或 JSON 文件路径")
 
     # 3) 渲染 Remotion 类 PPT / 火柴人动画短视频
-    p_rv = sub.add_parser("render-video", help="调用 Remotion 渲染竖屏/横屏动画 MP4（支持样片与抽帧质检）")
+    p_rv = sub.add_parser("render-video", help="调用 Remotion 渲染竖屏/横屏动画 MP4（支持关键帧秒审、样片、响度母带与抽帧质检）")
     p_rv.add_argument("spec")
     p_rv.add_argument("--out", default="")
     p_rv.add_argument("--composition", choices=("XhsDeck34", "XhsDeck916", "Landscape169"), default="XhsDeck34")
     p_rv.add_argument("--audio-mode", choices=("", *VALID_AUDIO_MODES), default="")
     p_rv.add_argument("--preview-sec", type=float, default=0.0, help="可选：仅渲染前 N 秒样片（如 20）")
+    p_rv.add_argument("--stills", action="store_true", help="秒级关键帧预审：跳过 MP4 编码，仅渲染每镜黄金静帧并拼合审核大图")
     p_rv.add_argument("--contact-sheet", action="store_true", help="渲染完成后自动生成 Contact Sheet 质检拼图")
+    p_rv.add_argument("--normalize-loudness", action="store_true", help="成片音频执行 BS.1770-4 响度母带归一（-14 LUFS）")
+    p_rv.add_argument("--set", dest="set_items", action="append", default=[], help="模板参数覆盖：如 --set audio.bpm=120")
+    p_rv.add_argument("--params-json", default="", help="可选：批量参数覆盖 JSON 字符串或 JSON 文件路径")
 
     # 4) 多平台离线预检
     p_lint = sub.add_parser("lint", help="按目标平台口径离线校验标题/正文长度、素材与防限流词")
@@ -484,6 +910,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_lint.add_argument("--content-file", default="")
     p_lint.add_argument("--images", nargs="+", default=[])
     p_lint.add_argument("--tags", default="", help="可选：逗号或空格分隔的热门话题标签")
+    p_lint.add_argument("--ai-disclosure", choices=("", *VALID_AI_DISCLOSURES), default="", help="可选：覆盖 AI 合成声明级别")
+    p_lint.add_argument("--set", dest="set_items", action="append", default=[], help="模板参数覆盖（配合 --spec 使用）")
+    p_lint.add_argument("--params-json", default="", help="批量参数覆盖 JSON（配合 --spec 使用）")
     p_lint.add_argument("--strict", action="store_true")
 
     # 5) 平台登录与检测
@@ -513,6 +942,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_pub.add_argument("--screenshot", default="")
     p_pub.add_argument("--strict-lint", action="store_true")
     p_pub.add_argument("--skip-lint", action="store_true")
+    p_pub.add_argument("--ai-disclosure", choices=("", *VALID_AI_DISCLOSURES), default="", help="官方 AI 合成声明级别")
+    p_pub.add_argument("--confirm-direct-publish", action="store_true", help="显式二次确认放行 --action publish 直发")
 
     # 7) 直传发布视频
     p_pv = sub.add_parser("publish-video", help="直接上传 MP4/MOV 视频发布到指定平台")
@@ -531,6 +962,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_pv.add_argument("--screenshot", default="")
     p_pv.add_argument("--strict-lint", action="store_true")
     p_pv.add_argument("--skip-lint", action="store_true")
+    p_pv.add_argument("--ai-disclosure", choices=("", *VALID_AI_DISCLOSURES), default="", help="官方 AI 合成声明级别")
+    p_pv.add_argument("--confirm-direct-publish", action="store_true", help="显式二次确认放行 --action publish 直发")
 
     # 8) 实测截图拼封面
     p_cov = sub.add_parser("stitch-cover", help="基于 1~2 张现成实测截图生成 3:4 高清封面")
@@ -543,6 +976,65 @@ def build_parser() -> argparse.ArgumentParser:
     p_cov.add_argument("--badge", action="append", default=[])
     p_cov.add_argument("--crop", action="append", default=[])
     p_cov.add_argument("--out", required=True)
+
+    # 9) 上游热榜导入（TrendRadar JSON/MD -> spec.json 骨架）
+    p_init = sub.add_parser("init-spec", help="从 TrendRadar 热点导出或主题词生成声明式 spec.json 草案")
+    p_init.add_argument("--from-trend", default="", help="TrendRadar 导出的 JSON 或 Markdown 文件路径")
+    p_init.add_argument("--topic", default="", help="可选：自定义选题标题（覆盖默认热榜首条）")
+    p_init.add_argument("--top-k", type=int, default=5, help="最多提取前 K 条热点（默认 5）")
+    p_init.add_argument("--mode", choices=("cards", "video"), default="cards", help="草案形态：cards(默认) | video")
+    p_init.add_argument("--theme", default="swiss_editorial", help="默认主题（默认 swiss_editorial 瑞士杂志风）")
+    p_init.add_argument("--tags", default="", help="可选：逗号或空格分隔的话题标签")
+    p_init.add_argument("--ai-disclosure", choices=("none", "ai_assisted", "ai_generated"), default="ai_assisted")
+    p_init.add_argument("--out", required=True, help="输出 spec.json 路径")
+
+    # 10) 外部图卡目录打包（baoyu-xhs-images / baoyu-cover-image -> spec.json）
+    p_imp = sub.add_parser("import-cards", help="将 baoyu-* 等外部生成的图集目录打包为可发布 spec.json")
+    p_imp.add_argument("images_dir", help="包含多张 PNG/JPG/WEBP 图卡的目录")
+    p_imp.add_argument("--out", required=True, help="输出 spec.json 路径")
+    p_imp.add_argument("--title", default="", help="笔记标题（小红书 ≤20 字）")
+    p_imp.add_argument("--content", default="", help="笔记正文（可选）")
+    p_imp.add_argument("--content-file", default="", help="正文文本文件路径（可选）")
+    p_imp.add_argument("--tags", default="", help="逗号或空格分隔的话题标签")
+    p_imp.add_argument("--ai-disclosure", choices=("none", "ai_assisted", "ai_generated"), default="ai_assisted")
+
+    # 11) 音视频静音段自动剪辑（auto-editor 优先 + 内置 FFmpeg 回退）
+    p_trim = sub.add_parser("trim-silence", help="自动剪掉口播视频/音频静音气口（支持 auto-editor / FFmpeg）")
+    p_trim.add_argument("input", help="输入视频或音频文件路径")
+    p_trim.add_argument("--out", default="", help="输出路径（默认 <stem>_trimmed.<ext>）")
+    p_trim.add_argument("--threshold-db", type=float, default=-35.0, help="静音判定阈值 dB（默认 -35.0）")
+    p_trim.add_argument("--min-silence", type=float, default=0.45, help="最小静音段时长秒数（默认 0.45）")
+    p_trim.add_argument("--margin", type=float, default=0.12, help="保留片段前后气口缓冲秒数（默认 0.12）")
+    p_trim.add_argument("--backend", choices=VALID_TRIM_BACKENDS, default="auto", help="auto(默认) | auto-editor | ffmpeg")
+    p_trim.add_argument("--export", choices=VALID_NLE_EXPORTS, default="", help="导出 NLE 工程（需装 auto-editor）：premiere | resolve | final-cut-pro")
+
+    # 12) 视频原生字幕金句长图（精确抽帧 + 原生像素拼接）
+    p_qc = sub.add_parser("quote-card", help="从视频精确抽帧拼接电影感原生字幕金句长图（不做 OCR 重绘）")
+    p_qc.add_argument("video", help="源视频文件路径")
+    p_qc.add_argument("--out", required=True, help="输出 PNG 路径")
+    p_qc.add_argument("--timestamps", nargs="+", default=[], help="抽帧时间点列表（如 12.4 16.2 或 00:12.4）")
+    p_qc.add_argument("--srt", default="", help="可选：SRT 字幕文件路径（自动取字幕中点抽帧）")
+    p_qc.add_argument("--keywords", default="", help="配合 --srt 使用：逗号分隔的台词关键词")
+    p_qc.add_argument("--lines", default="", help="配合 --srt 使用：逗号分隔的字幕序号（如 10,11,12）")
+    p_qc.add_argument("--start-sec", type=float, default=None, help="配合 --srt 使用：起始秒数过滤")
+    p_qc.add_argument("--end-sec", type=float, default=None, help="配合 --srt 使用：结束秒数过滤")
+    p_qc.add_argument("--max-frames", type=int, default=8, help="最多拼接帧数（默认 8）")
+    p_qc.add_argument("--band-ratio", type=float, default=0.16, help="底部原生字幕裁切高度占比（默认 0.16）")
+    p_qc.add_argument("--width", type=int, default=1080, help="输出宽度像素（默认 1080）")
+    p_qc.add_argument("--title", default="", help="可选：顶部片名/金句抬头")
+    p_qc.add_argument("--footer", default="", help="可选：底部出处注释")
+
+    # 13) 成片离线 QA 质检与 BS.1770-4 响度母带归一
+    p_qa = sub.add_parser("qa-video", help="对视频执行 BS.1770-4 响度/削波、音画同步、黑帧与异常静音 QA 质检")
+    p_qa.add_argument("video", help="待质检视频 MP4/MOV 文件路径")
+    p_qa.add_argument("--normalize-loudness", action="store_true", help="质检前先执行两遍 BS.1770-4 响度母带归一（无损透传视频流）")
+    p_qa.add_argument("--out", default="", help="配合 --normalize-loudness 使用：输出新文件路径（默认原地覆盖）")
+    p_qa.add_argument("--target-lufs", type=float, default=-14.0, help="目标综合响度 LUFS（默认 -14.0）")
+    p_qa.add_argument("--true-peak", type=float, default=-1.5, help="母带归一真峰值上限 dBTP（默认 -1.5）")
+    p_qa.add_argument("--max-true-peak", type=float, default=-0.8, help="QA 削波告警阈值 dBTP（默认 -0.8）")
+    p_qa.add_argument("--max-silence", type=float, default=3.0, help="异常长静音告警阈值秒数（默认 3.0）")
+    p_qa.add_argument("--sample-frames", type=int, default=8, help="黑帧与冻结抽样帧数（默认 8）")
+    p_qa.add_argument("--strict", action="store_true", help="存在任何 warning 时返回非零退出码")
 
     return parser
 
@@ -580,6 +1072,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "publish":
         body = _resolve_cli_content(args.content, args.content_file)
         cli_tags = tuple(parse_cli_tags(args.tags))
+        ai_disclosure = normalize_ai_disclosure(args.ai_disclosure) if args.ai_disclosure else ""
         rc = 0
         for pub in resolve_platforms(args.platform):
             code = pub.publish_images(
@@ -595,6 +1088,8 @@ def main(argv: list[str] | None = None) -> int:
                     screenshot_path=args.screenshot,
                     strict_lint=args.strict_lint,
                     skip_lint=args.skip_lint,
+                    ai_disclosure=ai_disclosure,
+                    allow_direct_publish=bool(args.confirm_direct_publish),
                 )
             )
             if code != 0:
@@ -603,6 +1098,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "publish-video":
         body = _resolve_cli_content(args.content, args.content_file)
         cli_tags = tuple(parse_cli_tags(args.tags))
+        ai_disclosure = normalize_ai_disclosure(args.ai_disclosure) if args.ai_disclosure else ""
         rc = 0
         for pub in resolve_platforms(args.platform):
             code = pub.publish_video(
@@ -620,6 +1116,8 @@ def main(argv: list[str] | None = None) -> int:
                     screenshot_path=args.screenshot,
                     strict_lint=args.strict_lint,
                     skip_lint=args.skip_lint,
+                    ai_disclosure=ai_disclosure,
+                    allow_direct_publish=bool(args.confirm_direct_publish),
                 )
             )
             if code != 0:
@@ -627,6 +1125,16 @@ def main(argv: list[str] | None = None) -> int:
         return rc
     if args.cmd == "stitch-cover":
         return _cmd_stitch_cover(args)
+    if args.cmd == "init-spec":
+        return _cmd_init_spec(args)
+    if args.cmd == "import-cards":
+        return _cmd_import_cards(args)
+    if args.cmd == "trim-silence":
+        return _cmd_trim_silence(args)
+    if args.cmd == "quote-card":
+        return _cmd_quote_card(args)
+    if args.cmd == "qa-video":
+        return _cmd_qa_video(args)
     return 1
 
 

@@ -10,12 +10,20 @@ import time
 from typing import Any
 
 from social_publisher.browser_common import (
+    acquire_target_page,
     close_browser_context,
+    guard_direct_publish,
     has_captcha_or_verify,
+    human_click_point,
+    human_fill_input,
+    human_pause,
     insert_multiline_text,
     open_browser_context,
     save_screenshot,
+    set_file_input_safe,
+    try_apply_ai_disclosure,
 )
+from social_publisher.compliance import record_publish_event
 from social_publisher.linter import run_lint, run_video_lint
 from social_publisher.platforms.base import (
     ImagePublishTask,
@@ -33,6 +41,22 @@ from social_publisher.topics import (
 PUBLISH_IMAGE_URL = "https://creator.xiaohongshu.com/publish/publish?from=menu&target=image"
 PUBLISH_VIDEO_URL = "https://creator.xiaohongshu.com/publish/publish?from=menu&target=video"
 DEFAULT_XHS_PROFILE_DIR = os.path.join(os.path.expanduser("~"), ".social-publisher", "xhs-profile")
+
+# 小红书网页端原生 AI 合成内容自主声明入口与选项文案（兼容不同版本前端）
+XHS_AI_DISCLOSURE_ENTRIES: tuple[str, ...] = (
+    "内容类型声明",
+    "添加内容类型声明",
+    "内容声明",
+    "高级设置",
+    "更多设置",
+)
+XHS_AI_DISCLOSURE_OPTIONS: tuple[str, ...] = (
+    "笔记含AI合成内容",
+    "包含AI合成内容",
+    "AI合成内容",
+    "AI合成",
+    "AI生成",
+)
 
 XHS_SPEC = PlatformSpec(
     name="xhs",
@@ -114,9 +138,7 @@ def _fill_title(page: Any, title: str) -> None:
     for sel in ('input[placeholder*="填写标题"]', 'input[placeholder*="标题"]', 'input.d-text'):
         loc = page.locator(sel)
         if loc.count() > 0 and loc.first.is_visible():
-            loc.first.click()
-            loc.first.fill(title)
-            page.wait_for_timeout(400)
+            human_fill_input(page, loc.first, title)
             return
     raise RuntimeError("小红书页面未找到标题输入框")
 
@@ -196,8 +218,8 @@ def _click_footer_action(page: Any, action: str) -> str:
         x_ratio = 0.41 if action == "draft" else 0.59
         cx = round(host_box["x"] + host_box["w"] * x_ratio, 1)
         cy = round(host_box["y"] + host_box["h"] * 0.50, 1)
-        page.mouse.click(cx, cy)
-        return f"web_component:xhs-publish-btn@({cx},{cy})"
+        tx, ty = human_click_point(page, cx, cy, jitter_px=3.0)
+        return f"web_component:xhs-publish-btn@({tx},{ty})"
 
     raise RuntimeError(f"小红书页面未找到底部「{'暂存离开' if action == 'draft' else '发布'}」按钮")
 
@@ -251,7 +273,7 @@ class XhsPublisher(PlatformPublisher):
         with sync_playwright() as pw:
             browser, ctx, is_cdp = open_browser_context(pw, p_dir, cdp_url)
             try:
-                page = ctx.pages[0] if ctx.pages else ctx.new_page()
+                page = acquire_target_page(ctx, is_cdp, "creator.xiaohongshu.com")
                 page.goto(PUBLISH_IMAGE_URL, wait_until="domcontentloaded", timeout=30000)
                 page.wait_for_timeout(2000)
                 if not _is_login_page(page):
@@ -272,7 +294,7 @@ class XhsPublisher(PlatformPublisher):
         with sync_playwright() as pw:
             browser, ctx, is_cdp = open_browser_context(pw, p_dir, cdp_url)
             try:
-                page = ctx.pages[0] if ctx.pages else ctx.new_page()
+                page = acquire_target_page(ctx, is_cdp, "creator.xiaohongshu.com")
                 page.goto(PUBLISH_IMAGE_URL, wait_until="domcontentloaded", timeout=30000)
                 page.wait_for_timeout(2500)
                 logged_in = not _is_login_page(page)
@@ -281,23 +303,71 @@ class XhsPublisher(PlatformPublisher):
             finally:
                 close_browser_context(browser, ctx, is_cdp)
 
-    def _finish_submit(self, page: Any, action: str, screenshot_path: str, extra: dict[str, Any]) -> int:
+    def _finish_submit(
+        self,
+        page: Any,
+        action: str,
+        screenshot_path: str,
+        extra: dict[str, Any],
+        *,
+        title: str = "",
+        mode: str = "image",
+        ai_disclosure: str = "",
+        ai_disclosure_status: str = "skipped",
+    ) -> int:
         counter = _check_counter(page)
         if counter and counter[0] > counter[1]:
             shot = save_screenshot(page, screenshot_path)
             print(f"ERROR[xhs]: 页面正文计数超限 ({counter[0]}/{counter[1]})，已拦截。截图={shot}", file=sys.stderr)
             return 3
 
+        payload_meta = {
+            "ai_disclosure": ai_disclosure or "none",
+            "ai_disclosure_status": ai_disclosure_status,
+            **extra,
+        }
+
+        # 强合规兜底：要求 AI 声明但未能在页面勾选成功时，严禁直接点击发布，强制降级交由人工勾选
+        if action == "publish" and ai_disclosure in ("ai_assisted", "ai_generated") and ai_disclosure_status == "not_found":
+            _dismiss_overlays(page)
+            shot = save_screenshot(page, screenshot_path)
+            print(
+                json.dumps(
+                    {
+                        "platform": "xhs",
+                        "status": "ai_disclosure_manual_required",
+                        "url": page.url,
+                        "counter": f"{counter[0]}/{counter[1]}" if counter else "unknown",
+                        "screenshot": shot,
+                        "tip": "已要求声明 AI 合成内容，但未自动定位到小红书官方声明控件，已阻止直接发布；请在浏览器中手动勾选「内容类型声明 → 笔记含AI合成内容」后再发布。",
+                        **payload_meta,
+                    },
+                    ensure_ascii=False,
+                ),
+                flush=True,
+            )
+            if sys.stdin.isatty():
+                input("请在浏览器手动完成 AI 声明勾选与发布后，按 Enter 键关闭窗口...")
+            return 7
+
         if action == "draft":
             hit = _click_footer_action(page, "draft")
-            page.wait_for_timeout(2000)
+            human_pause(page, 1800, 2400)
             shot = save_screenshot(page, screenshot_path)
-            print(json.dumps({"platform": "xhs", "status": "draft_saved", "click_via": hit, "url": page.url, "screenshot": shot, **extra}, ensure_ascii=False))
+            record_publish_event(
+                platform="xhs",
+                action="draft",
+                mode=mode,
+                title=title,
+                ai_disclosure=ai_disclosure,
+                ai_disclosure_status=ai_disclosure_status,
+            )
+            print(json.dumps({"platform": "xhs", "status": "draft_saved", "click_via": hit, "url": page.url, "screenshot": shot, **payload_meta}, ensure_ascii=False))
             return 0
 
         if action == "publish":
             hit = _click_footer_action(page, "publish")
-            page.wait_for_timeout(3500)
+            human_pause(page, 3000, 4200)
             verify_triggered = has_captcha_or_verify(page)
             if verify_triggered:
                 shot = save_screenshot(page, screenshot_path)
@@ -309,7 +379,7 @@ class XhsPublisher(PlatformPublisher):
                             "click_via": hit,
                             "screenshot": shot,
                             "tip": "小红书触发安全校验，请在外部 Chrome 窗口完成验证（最长等待 240s）...",
-                            **extra,
+                            **payload_meta,
                         },
                         ensure_ascii=False,
                     ),
@@ -331,8 +401,17 @@ class XhsPublisher(PlatformPublisher):
 
             shot = save_screenshot(page, screenshot_path)
             if not success and has_captcha_or_verify(page):
-                print(json.dumps({"platform": "xhs", "status": "manual_verify_required", "click_via": hit, "screenshot": shot, **extra}, ensure_ascii=False))
+                print(json.dumps({"platform": "xhs", "status": "manual_verify_required", "click_via": hit, "screenshot": shot, **payload_meta}, ensure_ascii=False))
                 return 4
+            if success:
+                record_publish_event(
+                    platform="xhs",
+                    action="publish",
+                    mode=mode,
+                    title=title,
+                    ai_disclosure=ai_disclosure,
+                    ai_disclosure_status=ai_disclosure_status,
+                )
             print(
                 json.dumps(
                     {
@@ -342,7 +421,7 @@ class XhsPublisher(PlatformPublisher):
                         "url": page.url,
                         "counter": f"{counter[0]}/{counter[1]}" if counter else "unknown",
                         "screenshot": shot,
-                        **extra,
+                        **payload_meta,
                     },
                     ensure_ascii=False,
                 )
@@ -359,8 +438,8 @@ class XhsPublisher(PlatformPublisher):
                     "url": page.url,
                     "counter": f"{counter[0]}/{counter[1]}" if counter else "unknown",
                     "screenshot": shot,
-                    "tip": "小红书内容已填好并停留在发布页，确认无误后可直接点击发布。",
-                    **extra,
+                    "tip": "小红书内容已填好并停留在发布页，请核对内容与官方 AI 声明后手动点击发布。",
+                    **payload_meta,
                 },
                 ensure_ascii=False,
             ),
@@ -371,9 +450,22 @@ class XhsPublisher(PlatformPublisher):
         return 0
 
     def publish_images(self, task: ImagePublishTask) -> int:
+        gate_err = guard_direct_publish("xhs", task.action, task.allow_direct_publish)
+        if gate_err:
+            print(gate_err, file=sys.stderr)
+            return 6
+
         abs_images = [os.path.abspath(p) for p in task.images]
         if not task.skip_lint:
-            report = run_lint(task.title, task.content, abs_images, tags=task.tags, platform_spec=self.spec)
+            report = run_lint(
+                task.title,
+                task.content,
+                abs_images,
+                tags=task.tags,
+                platform_spec=self.spec,
+                extra_texts=task.extra_texts,
+                ai_disclosure=task.ai_disclosure,
+            )
             if not report.ok or (task.strict_lint and report.warnings):
                 print(json.dumps(report.to_dict(task.strict_lint), ensure_ascii=False, indent=2), file=sys.stderr)
                 return 1
@@ -384,9 +476,9 @@ class XhsPublisher(PlatformPublisher):
         with sync_playwright() as pw:
             browser, ctx, is_cdp = open_browser_context(pw, p_dir, task.cdp_url)
             try:
-                page = ctx.pages[0] if ctx.pages else ctx.new_page()
+                page = acquire_target_page(ctx, is_cdp, "creator.xiaohongshu.com")
                 page.goto(PUBLISH_IMAGE_URL, wait_until="domcontentloaded", timeout=30000)
-                page.wait_for_timeout(2000)
+                human_pause(page, 1800, 2600)
                 if _is_login_page(page) and not _wait_until_logged_in(page, task.login_timeout):
                     print("ERROR[xhs]: 未完成登录，已中止发布。", file=sys.stderr)
                     return 2
@@ -405,20 +497,44 @@ class XhsPublisher(PlatformPublisher):
                 _wait_title_input_ready(page, 45, min(1500 + len(abs_images) * 400, 6000))
                 _fill_title(page, task.title.strip())
                 applied_tags = _fill_content(page, task.title.strip(), task.content.strip(), task.tags)
+                ai_status = try_apply_ai_disclosure(
+                    page,
+                    ai_disclosure=task.ai_disclosure,
+                    entry_labels=XHS_AI_DISCLOSURE_ENTRIES,
+                    option_labels=XHS_AI_DISCLOSURE_OPTIONS,
+                )
                 return self._finish_submit(
                     page,
                     task.action,
                     task.screenshot_path,
                     {"mode": "image", "applied_tags": applied_tags},
+                    title=task.title.strip(),
+                    mode="image",
+                    ai_disclosure=task.ai_disclosure,
+                    ai_disclosure_status=ai_status,
                 )
             finally:
                 close_browser_context(browser, ctx, is_cdp)
 
     def publish_video(self, task: VideoPublishTask) -> int:
+        gate_err = guard_direct_publish("xhs", task.action, task.allow_direct_publish)
+        if gate_err:
+            print(gate_err, file=sys.stderr)
+            return 6
+
         abs_video = os.path.abspath(task.video_path)
         abs_cover = os.path.abspath(task.cover_path) if task.cover_path else ""
         if not task.skip_lint:
-            report = run_video_lint(task.title, task.content, abs_video, abs_cover, tags=task.tags, platform_spec=self.spec)
+            report = run_video_lint(
+                task.title,
+                task.content,
+                abs_video,
+                abs_cover,
+                tags=task.tags,
+                platform_spec=self.spec,
+                extra_texts=task.extra_texts,
+                ai_disclosure=task.ai_disclosure,
+            )
             if not report.ok or (task.strict_lint and report.warnings):
                 print(json.dumps(report.to_dict(task.strict_lint), ensure_ascii=False, indent=2), file=sys.stderr)
                 return 1
@@ -429,9 +545,9 @@ class XhsPublisher(PlatformPublisher):
         with sync_playwright() as pw:
             browser, ctx, is_cdp = open_browser_context(pw, p_dir, task.cdp_url)
             try:
-                page = ctx.pages[0] if ctx.pages else ctx.new_page()
+                page = acquire_target_page(ctx, is_cdp, "creator.xiaohongshu.com")
                 page.goto(PUBLISH_VIDEO_URL, wait_until="domcontentloaded", timeout=30000)
-                page.wait_for_timeout(2000)
+                human_pause(page, 1800, 2600)
                 if _is_login_page(page) and not _wait_until_logged_in(page, task.login_timeout):
                     print("ERROR[xhs]: 未完成登录，已中止发布。", file=sys.stderr)
                     return 2
@@ -441,7 +557,7 @@ class XhsPublisher(PlatformPublisher):
                 for sel in ('input[type="file"][accept*="video"]', 'input.upload-input[type="file"]', 'input[type="file"]'):
                     loc = page.locator(sel)
                     if loc.count() > 0:
-                        loc.first.set_input_files(abs_video)
+                        set_file_input_safe(page, loc.first, abs_video, is_cdp)
                         uploaded = True
                         break
                 if not uploaded:
@@ -451,11 +567,21 @@ class XhsPublisher(PlatformPublisher):
                 cover_applied = _try_upload_video_cover(page, abs_cover)
                 _fill_title(page, task.title.strip())
                 applied_tags = _fill_content(page, task.title.strip(), task.content.strip(), task.tags)
+                ai_status = try_apply_ai_disclosure(
+                    page,
+                    ai_disclosure=task.ai_disclosure,
+                    entry_labels=XHS_AI_DISCLOSURE_ENTRIES,
+                    option_labels=XHS_AI_DISCLOSURE_OPTIONS,
+                )
                 return self._finish_submit(
                     page,
                     task.action,
                     task.screenshot_path,
                     {"mode": "video", "cover_applied": cover_applied, "applied_tags": applied_tags},
+                    title=task.title.strip(),
+                    mode="video",
+                    ai_disclosure=task.ai_disclosure,
+                    ai_disclosure_status=ai_status,
                 )
             finally:
                 close_browser_context(browser, ctx, is_cdp)

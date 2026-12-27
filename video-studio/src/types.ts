@@ -517,8 +517,10 @@ export interface VideoSlide {
   clips?: VideoSubClip[];
   /** 可选：AI 视频生成配置（若本地 video 不存在则自动调用对应 provider 生成并缓存） */
   videoGen?: VideoGenConfig;
-  /** 片段排版版式：full(全幅沉浸) | letterbox(16:9 电影宽银幕+模糊衬底) | split(上视频下要点卡) */
+  /** 片段排版版式：full(全幅沉浸) | letterbox(宽银幕电影信箱) | split(上视频下要点卡) */
   clipLayout?: VideoClipLayout;
+  /** 可选：letterbox 视窗画幅比（默认 "16 / 9"，4:3 复古电影素材可设 "4 / 3" 满宽零黑边） */
+  clipAspectRatio?: string;
   /** 视频填充模式（默认 full 为 cover，letterbox 为 contain） */
   clipFit?: "cover" | "contain";
   /** 截取视频片段起始秒（默认 0） */

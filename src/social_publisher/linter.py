@@ -3,17 +3,33 @@
 支持按不同内容平台的 PlatformSpec 规则自动校验（默认兼容小红书规则）：
 - 小红书（xhs）  ：标题 ≤ 20 字（半角0.5全角1），正文 ≤ 1000（UTF-16，推荐 ≤ 920），图片 ≤ 18 张。
 - 抖音（douyin） ：标题 ≤ 30 字，正文 ≤ 1000 字（推荐 ≤ 800），图文 ≤ 30 张。
-- 通用防限流扫描 ：拦截外链 URL、网络/代理敏感词、私域导流词及绝对化营销词。
+- 分层合规扫描   ：
+  * 硬阻断（errors）  ：外链 URL、自曝 AI 自动发布/AI 托管、翻墙/节点、私域导流、灰产自动化词、超限媒体文件；
+  * 软预警（warnings）：时政/领导人新闻资质、广告法极限词、诱导互动、财经医疗词、VPN 歧义词、AI 声明漏配与频控提醒；
+  * 全量文本覆盖      ：同步扫描标题、正文、图卡文本（cards）、视频分镜（slides）及口播旁白（narration）。
 """
 
 from __future__ import annotations
 
 import os
-import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Sequence
+from typing import TYPE_CHECKING, Any, Sequence
 
+from social_publisher.compliance import (
+    COMPLIANCE_RULES,
+    DEFAULT_MAX_IMAGE_BYTES,
+    DEFAULT_MAX_VIDEO_BYTES,
+    MAX_ANIMATED_WEBP_BYTES,
+    WARN_VIDEO_DURATION_SEC,
+    check_ai_disclosure_consistency,
+    check_image_media_compliance,
+    check_publish_rate_limit,
+    check_video_media_compliance,
+    normalize_ai_disclosure,
+    scan_ai_tone_blocks,
+    scan_compliance_blocks,
+)
 from social_publisher.topics import compose_content_with_tags, resolve_effective_tags, split_body_and_tags
 
 if TYPE_CHECKING:
@@ -25,45 +41,16 @@ RECOMMENDED_CONTENT_UTF16 = 920
 MAX_IMAGES = 18
 SUPPORTED_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
 SUPPORTED_VIDEO_EXTS = {".mp4", ".mov", ".mkv", ".webm"}
-MAX_ANIMATED_WEBP_BYTES = 10 * 1024 * 1024
 
-RISK_RULES: tuple[tuple[str, str, str], ...] = (
-    (
-        r"https?://\S+",
-        "正文包含完整外部链接 URL（极易触发导流限流）",
-        "改为写仓库名或平台检索词，如 'GitHub 搜索：Owner/repo'",
-    ),
-    (
-        r"翻墙|梯子|科学上网|魔法上网",
-        "包含网络敏感词",
-        "改为 '海外开发测试 / 地区化调试 / 境外网络环境'",
-    ),
-    (
-        r"机场|卖节点|白嫖节点",
-        "包含代理交易/敏感词",
-        "改为 '境外前置通道 / 公开开源脚本'",
-    ),
-    (
-        r"(?i)\bvpn\b",
-        "直接出现 VPN 字样易受审",
-        "改为 '原生住宅 IP / 家庭宽带出口'",
-    ),
-    (
-        r"(?i)加微信|加v|v信|vx[:：\s]|进群领|私信发链接",
-        "包含私域导流词",
-        "改为 '评论区交流 / GitHub README 查看教程'",
-    ),
-    (
-        r"永久免费|100%防封|绝对不死|全网最强",
-        "包含绝对化营销词",
-        "改为 'MIT 免费开源 / 实测参考数据'",
-    ),
+# 保留向后兼容导出：由统一分层合规规则表投影生成
+RISK_RULES: tuple[tuple[str, str, str], ...] = tuple(
+    (rule.pattern, rule.desc, rule.advice) for rule in COMPLIANCE_RULES
 )
 
 
 @dataclass(frozen=True)
 class LintReport:
-    """离线文案与素材预检报告。"""
+    """离线文案、合规与素材预检报告。"""
 
     title_len: int
     content_utf16_len: int
@@ -74,12 +61,16 @@ class LintReport:
     tags: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    ai_disclosure: str = ""
+    scanned_blocks: int = 2
+    blocker_rule_ids: list[str] = field(default_factory=list)
+    warning_rule_ids: list[str] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
         return len(self.errors) == 0
 
-    def to_dict(self, strict: bool = False) -> dict[str, object]:
+    def to_dict(self, strict: bool = False) -> dict[str, Any]:
         return {
             "platform": self.platform,
             "ok": self.ok and (not strict or len(self.warnings) == 0),
@@ -88,6 +79,10 @@ class LintReport:
             "image_count": self.image_count,
             "tag_count": len(self.tags),
             "tags": list(self.tags),
+            "ai_disclosure": self.ai_disclosure or "unspecified",
+            "scanned_blocks": self.scanned_blocks,
+            "blocker_rules": list(self.blocker_rule_ids),
+            "warning_rules": list(self.warning_rule_ids),
             "errors": list(self.errors),
             "warnings": list(self.warnings),
         }
@@ -111,14 +106,6 @@ def _measure_title(text: str, mode: str) -> int:
     if mode == "chars":
         return len(text)
     return xhs_title_len(text)
-
-
-def _scan_risk_words(combined: str, warnings: list[str]) -> None:
-    for pattern, desc, advice in RISK_RULES:
-        hits = re.findall(pattern, combined)
-        if hits:
-            sample = ", ".join(dict.fromkeys(hits[:3]))
-            warnings.append(f"[{desc}] 命中：{sample} -> 建议：{advice}")
 
 
 def _validate_tags(
@@ -157,28 +144,38 @@ def _validate_tags(
         )
 
 
-def run_lint(
+def _run_common_text_compliance(
+    *,
     title: str,
     content: str,
-    images: list[str],
-    *,
-    tags: Sequence[str] = (),
-    check_image_files: bool = True,
-    platform_spec: PlatformSpec | None = None,
-) -> LintReport:
-    """执行多平台图文预检（含热门话题标签规范检查）。"""
+    tags: Sequence[str],
+    platform_spec: PlatformSpec | None,
+    extra_texts: Sequence[tuple[str, str]],
+    ai_disclosure: str,
+    uses_ai_synthesis: bool,
+    check_rate_limit: bool,
+) -> dict[str, Any]:
+    """抽取图文与视频共用的字数、标签、全量文本合规扫描、AI 声明一致性及频控校验（严格 DRY）。"""
     p_name = platform_spec.name if platform_spec else "xhs"
     max_t = platform_spec.max_title_len if platform_spec else MAX_TITLE_LEN
     max_c = platform_spec.max_content_len if platform_spec else MAX_CONTENT_UTF16
     rec_c = platform_spec.recommended_content_len if platform_spec else RECOMMENDED_CONTENT_UTF16
-    max_img = platform_spec.max_images if platform_spec else MAX_IMAGES
     t_mode = platform_spec.title_count_mode if platform_spec else "xhs"
-    allow_anim_webp = platform_spec.supports_animated_webp if platform_spec else True
     min_tags = platform_spec.min_tags if platform_spec else 4
     max_tags = platform_spec.max_tags if platform_spec else 8
+    cooldown_min = platform_spec.cooldown_minutes if platform_spec else 60
+    daily_limit = platform_spec.daily_publish_limit if platform_spec else 5
 
     errors: list[str] = []
     warnings: list[str] = []
+    blocker_ids: list[str] = []
+    warning_ids: list[str] = []
+
+    try:
+        norm_ai = normalize_ai_disclosure(ai_disclosure)
+    except ValueError as exc:
+        errors.append(str(exc))
+        norm_ai = ""
 
     clean_title = title.strip()
     _, raw_tags = split_body_and_tags(content, tags)
@@ -207,11 +204,104 @@ def run_lint(
 
     _validate_tags(p_name, raw_tags, effective_tags, min_tags, max_tags, warnings)
 
+    # 构建全量文本块：标题 + 正文(含标签) + 图卡/分镜/口播扩展块，防止平台 OCR/ASR 漏检
+    text_blocks: list[tuple[str, str]] = [("标题", clean_title), ("正文", full_content)]
+    for src_label, txt in extra_texts:
+        if txt and txt.strip():
+            text_blocks.append((src_label, txt))
+
+    hits = scan_compliance_blocks(text_blocks, platform=p_name)
+    for hit in hits:
+        msg = hit.format_message()
+        if hit.severity == "blocker":
+            errors.append(msg)
+            if hit.rule_id not in blocker_ids:
+                blocker_ids.append(hit.rule_id)
+        else:
+            warnings.append(msg)
+            if hit.rule_id not in warning_ids:
+                warning_ids.append(hit.rule_id)
+
+    # 表达质量审稿（去 AI 腔软告警，仅提醒不替代合规红线）
+    for tone_hit in scan_ai_tone_blocks(text_blocks):
+        warnings.append(tone_hit.format_message())
+        if tone_hit.rule_id not in warning_ids:
+            warning_ids.append(tone_hit.rule_id)
+
+    ai_warnings = check_ai_disclosure_consistency(
+        text_blocks,
+        norm_ai,
+        uses_ai_synthesis=uses_ai_synthesis,
+    )
+    warnings.extend(ai_warnings)
+    if ai_warnings and "ai_disclosure_missing" not in warning_ids:
+        warning_ids.append("ai_disclosure_missing")
+
+    if check_rate_limit:
+        rate_warnings = check_publish_rate_limit(
+            p_name,
+            clean_title,
+            cooldown_minutes=cooldown_min,
+            daily_limit=daily_limit,
+        )
+        warnings.extend(rate_warnings)
+        if rate_warnings and "publish_rate_limit" not in warning_ids:
+            warning_ids.append("publish_rate_limit")
+
+    return {
+        "platform": p_name,
+        "max_title_len": max_t,
+        "max_content_len": max_c,
+        "title_len": t_len,
+        "content_utf16_len": c_len,
+        "tags": effective_tags,
+        "errors": errors,
+        "warnings": warnings,
+        "ai_disclosure": norm_ai,
+        "scanned_blocks": len(text_blocks),
+        "blocker_rule_ids": blocker_ids,
+        "warning_rule_ids": warning_ids,
+    }
+
+
+def run_lint(
+    title: str,
+    content: str,
+    images: list[str],
+    *,
+    tags: Sequence[str] = (),
+    check_image_files: bool = True,
+    platform_spec: PlatformSpec | None = None,
+    extra_texts: Sequence[tuple[str, str]] = (),
+    ai_disclosure: str = "",
+    uses_ai_synthesis: bool = False,
+    check_rate_limit: bool = True,
+) -> LintReport:
+    """执行多平台图文全量合规预检（字数 + 标签 + 分层风险词 + AI 声明 + 媒体规格 + 频控）。"""
+    max_img = platform_spec.max_images if platform_spec else MAX_IMAGES
+    allow_anim_webp = platform_spec.supports_animated_webp if platform_spec else True
+    max_img_bytes = platform_spec.max_image_bytes if platform_spec else DEFAULT_MAX_IMAGE_BYTES
+
+    common = _run_common_text_compliance(
+        title=title,
+        content=content,
+        tags=tags,
+        platform_spec=platform_spec,
+        extra_texts=extra_texts,
+        ai_disclosure=ai_disclosure,
+        uses_ai_synthesis=uses_ai_synthesis,
+        check_rate_limit=check_rate_limit,
+    )
+    p_name = common["platform"]
+    errors: list[str] = common["errors"]
+    warnings: list[str] = common["warnings"]
+
     if not images:
         errors.append("至少需要 1 张图片")
     elif len(images) > max_img:
         errors.append(f"[{p_name}] 图片数量超限：{len(images)}/{max_img}")
 
+    valid_existing_images: list[str] = []
     if check_image_files:
         for img in images:
             if not os.path.isfile(img):
@@ -220,22 +310,32 @@ def run_lint(
             ext = Path(img).suffix.lower()
             if ext not in SUPPORTED_IMAGE_EXTS:
                 errors.append(f"不支持的图片格式 '{ext}'：{img}")
-            elif ext == ".webp" and not allow_anim_webp:
-                warnings.append(
-                    f"[{p_name}] 检测到 WEBP 文件 '{Path(img).name}'：该平台图文对动态 WEBP 兼容有限，发布器会自动转静图 PNG 或建议改用视频模式"
-                )
+                continue
+            valid_existing_images.append(img)
 
-    _scan_risk_words(f"{clean_title}\n{full_content}", warnings)
+        media_errs, media_warns = check_image_media_compliance(
+            valid_existing_images,
+            platform=p_name,
+            max_image_bytes=max_img_bytes,
+            allow_animated_webp=allow_anim_webp,
+        )
+        errors.extend(media_errs)
+        warnings.extend(media_warns)
+
     return LintReport(
-        title_len=t_len,
-        content_utf16_len=c_len,
+        title_len=common["title_len"],
+        content_utf16_len=common["content_utf16_len"],
         image_count=len(images),
         platform=p_name,
-        max_title_len=max_t,
-        max_content_len=max_c,
-        tags=effective_tags,
+        max_title_len=common["max_title_len"],
+        max_content_len=common["max_content_len"],
+        tags=common["tags"],
         errors=errors,
         warnings=warnings,
+        ai_disclosure=common["ai_disclosure"],
+        scanned_blocks=common["scanned_blocks"],
+        blocker_rule_ids=common["blocker_rule_ids"],
+        warning_rule_ids=common["warning_rule_ids"],
     )
 
 
@@ -248,45 +348,29 @@ def run_video_lint(
     tags: Sequence[str] = (),
     check_files: bool = True,
     platform_spec: PlatformSpec | None = None,
+    extra_texts: Sequence[tuple[str, str]] = (),
+    ai_disclosure: str = "",
+    uses_ai_synthesis: bool = False,
+    check_rate_limit: bool = True,
 ) -> LintReport:
-    """执行多平台视频笔记（MP4/MOV）预检（含热门话题标签规范检查）。"""
-    p_name = platform_spec.name if platform_spec else "xhs"
-    max_t = platform_spec.max_title_len if platform_spec else MAX_TITLE_LEN
-    max_c = platform_spec.max_content_len if platform_spec else MAX_CONTENT_UTF16
-    rec_c = platform_spec.recommended_content_len if platform_spec else RECOMMENDED_CONTENT_UTF16
-    t_mode = platform_spec.title_count_mode if platform_spec else "xhs"
-    min_tags = platform_spec.min_tags if platform_spec else 4
-    max_tags = platform_spec.max_tags if platform_spec else 8
+    """执行多平台视频笔记（MP4/MOV）全量合规预检（含分镜字幕/口播扫描与视频流规格校验）。"""
+    max_vid_bytes = platform_spec.max_video_bytes if platform_spec else DEFAULT_MAX_VIDEO_BYTES
+    max_vid_dur = platform_spec.max_video_duration_sec if platform_spec else WARN_VIDEO_DURATION_SEC
+    max_img_bytes = platform_spec.max_image_bytes if platform_spec else DEFAULT_MAX_IMAGE_BYTES
 
-    errors: list[str] = []
-    warnings: list[str] = []
-
-    clean_title = title.strip()
-    _, raw_tags = split_body_and_tags(content, tags)
-    body_only, effective_tags = resolve_effective_tags(
-        clean_title,
-        content,
-        tags,
-        max_tags=max_tags,
-        auto_fallback=True,
+    common = _run_common_text_compliance(
+        title=title,
+        content=content,
+        tags=tags,
+        platform_spec=platform_spec,
+        extra_texts=extra_texts,
+        ai_disclosure=ai_disclosure,
+        uses_ai_synthesis=uses_ai_synthesis,
+        check_rate_limit=check_rate_limit,
     )
-    full_content = compose_content_with_tags(body_only, effective_tags, max_tags=max_tags)
-    t_len = _measure_title(clean_title, t_mode)
-    c_len = utf16_len(full_content)
-
-    if not clean_title:
-        errors.append("标题不能为空")
-    elif t_len > max_t:
-        errors.append(f"[{p_name}] 标题超限：{t_len}/{max_t}（超出 {t_len - max_t} 字）")
-
-    if not body_only.strip():
-        errors.append("正文不能为空")
-    elif c_len > max_c:
-        errors.append(f"[{p_name}] 正文（含标签）超限：{c_len}/{max_c}（超出 {c_len - max_c} 字）")
-    elif c_len > rec_c:
-        warnings.append(f"[{p_name} 字数接近上限] 正文（含标签）当前 {c_len}/{max_c}，建议控制在 {rec_c} 以内")
-
-    _validate_tags(p_name, raw_tags, effective_tags, min_tags, max_tags, warnings)
+    p_name = common["platform"]
+    errors: list[str] = common["errors"]
+    warnings: list[str] = common["warnings"]
 
     if not video_path:
         errors.append("视频文件路径不能为空")
@@ -295,22 +379,43 @@ def run_video_lint(
             errors.append(f"视频文件不存在：{video_path}")
         elif Path(video_path).suffix.lower() not in SUPPORTED_VIDEO_EXTS:
             errors.append(f"不支持的视频格式：{video_path}")
+        else:
+            v_errs, v_warns = check_video_media_compliance(
+                video_path,
+                platform=p_name,
+                max_video_bytes=max_vid_bytes,
+                max_duration_sec=max_vid_dur,
+            )
+            errors.extend(v_errs)
+            warnings.extend(v_warns)
 
     if cover_path and check_files:
         if not os.path.isfile(cover_path):
             errors.append(f"封面图片不存在：{cover_path}")
         elif Path(cover_path).suffix.lower() not in SUPPORTED_IMAGE_EXTS:
             errors.append(f"不支持的封面图片格式：{cover_path}")
+        else:
+            c_errs, c_warns = check_image_media_compliance(
+                [cover_path],
+                platform=p_name,
+                max_image_bytes=max_img_bytes,
+                allow_animated_webp=False,
+            )
+            errors.extend(c_errs)
+            warnings.extend(c_warns)
 
-    _scan_risk_words(f"{clean_title}\n{full_content}", warnings)
     return LintReport(
-        title_len=t_len,
-        content_utf16_len=c_len,
+        title_len=common["title_len"],
+        content_utf16_len=common["content_utf16_len"],
         image_count=1 if video_path else 0,
         platform=p_name,
-        max_title_len=max_t,
-        max_content_len=max_c,
-        tags=effective_tags,
+        max_title_len=common["max_title_len"],
+        max_content_len=common["max_content_len"],
+        tags=common["tags"],
         errors=errors,
         warnings=warnings,
+        ai_disclosure=common["ai_disclosure"],
+        scanned_blocks=common["scanned_blocks"],
+        blocker_rule_ids=common["blocker_rule_ids"],
+        warning_rule_ids=common["warning_rule_ids"],
     )

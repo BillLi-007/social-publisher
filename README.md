@@ -5,7 +5,7 @@
 
 **多平台全媒体声明式创作与持久化自动发布 CLI 工程**——当前已原生支持 **小红书（`xhs`）** 与 **抖音（`douyin`）** 的**图文卡片 + 竖屏动画短视频**发布，内置热门话题自动联想拾取与防限流预检，并通过插件化平台注册表预留扩展，可零侵入接入 B站、微信视频号、快手、公众号等更多平台。
 
-- **声明式驱动（Spec-as-Code）**：只需编写 1 份 `spec.json`，即可产出多种视觉主题（含 `cyber_tech` 暗黑赛博、`manga_ink` 漫画墨线、`whiteboard_sketch` 白板手绘、`chalkboard_dark` 极简黑板、`retro_crt` 复古 CRT 等）的静态图文、ECharts 统计图表、22fps 类 PPT 动图（WebP），以及基于 Remotion 的 3:4 / 9:16 / 16:9 播报/插画/MG 动画/**2.5D 分层动态漫**/**2D 角色自动对口型动画**/**火柴人白板一笔画科普**/**AI 视频片段合成**（MP4），配套词级高亮动态字幕、12 种零版权动作 SFX 与 Contact Sheet 质检拼图。
+- **声明式驱动（Spec-as-Code）**：只需编写 1 份 `spec.json`（或通过 `init-spec` 导入 TrendRadar 热榜、`import-cards` 打包 `baoyu-*` 图集目录），即可产出多种视觉主题（含 `swiss_editorial` 瑞士网格杂志风、`glass_aurora` 极光玻璃、`cyber_tech` 暗黑赛博、`manga_ink` 漫画墨线、`whiteboard_sketch` 白板手绘等）的静态图文、DOM 溢出自动质检、视频原生字幕金句长图（`subtitle_quote`）、ECharts 统计图表、22fps 类 PPT 动图（WebP），以及基于 Remotion 的 3:4 / 9:16 / 16:9 播报/插画/MG 动画/**2.5D 分层动态漫**/**2D 角色自动对口型动画**/**火柴人白板一笔画科普**/**AI 视频片段合成**（MP4），配套词级高亮动态字幕、12 种零版权动作 SFX、口播静音自动剪辑（`trim-silence`）与 Contact Sheet 质检拼图。
 - **一稿多发**：通过 `--platform xhs|douyin|all` 一条命令自动适配各平台画幅（3:4 / 9:16）、字数口径校验、热门话题官方联想点选与独立浏览器登录态分发。
 
 ## 工程架构
@@ -22,15 +22,19 @@ social-publisher/
 ├── posts/                                # 实战创作案例与声明式 spec.json 沉淀目录
 ├── video-studio/                         # Remotion 竖屏动画工作室（PPT/插画/MG/2.5D动态漫/2D对口型/AI视频合成 + 3:4 & 9:16 + BGM）
 └── src/social_publisher/
-    ├── cli.py                            # 多平台统一 CLI
+    ├── cli.py                            # 多平台统一 CLI（含 init-spec / import-cards / trim-silence / quote-card）
+    ├── compliance.py                     # 分层合规引擎 + AI 声明校验 + 发布频控 + 去 AI 腔表达质量扫描
     ├── linter.py                         # 按平台规则自动分流预检（xhs/douyin/...）
     ├── topics.py                         # 公共热门话题解析与平台官方联想拾取引擎
-    ├── renderer.py                       # 3:4 全媒体卡片引擎（静图/ECharts/插画/22fps丝滑动图）
+    ├── renderer.py                       # 3:4 全媒体卡片引擎（静图/瑞士杂志风/DOM溢出质检/ECharts/插画/动图）
+    ├── quote_card.py                     # 视频原生字幕金句长图引擎（精准抽帧 + 原生像素拼接）
+    ├── silence_trimmer.py                # 音视频静音气口自动剪辑（auto-editor 优先 + 内置 FFmpeg 回退）
+    ├── spec_scaffold.py                  # TrendRadar 热榜导入与 baoyu-* 外部图集打包脚手架
     ├── audio_pipeline.py                 # 4 种音频模式 + Edge-TTS 词级时间轴 + 多角色分音色拼接 + 30fps 口型包络
     ├── sfx_library.py                    # 12 种零版权程序化短视频 SFX 音效合成与动作点位触发解析
     ├── video_gen.py                      # 可插拔 AI 视频生成适配器（Gemini / HTTP 网关 / 本地命令）与流探测
     ├── video_presets.py                  # 8 套 AI 视频风格预设（Character DNA 角色防漂移锁定 + 负向约束）
-    ├── video_qa.py                       # 20s 样片裁剪与 ffmpeg+Pillow Contact Sheet 抽帧质检拼图
+    ├── video_qa.py                       # 关键帧秒审拼图、20s 样片裁剪、Contact Sheet、BS.1770-4 响度母带与 qa-video 离线质检
     ├── browser_common.py                 # 多平台共享持久化 Chrome/CDP/验证码安全检测基建
     └── platforms/                        # 插件化平台适配器目录
         ├── __init__.py                   # 平台注册表（register_platform / resolve_platforms）
@@ -108,8 +112,26 @@ social-pub run examples/ai-2025-ppt-video.spec.json --platform douyin --audio-mo
 # 火柴人白板一笔画 20 秒样片预演 + 自动生成 Contact Sheet 抽帧质检图
 social-pub render-video examples/stickman-whiteboard-demo.spec.json --out outputs/stickman-demo.mp4 --preview-sec 20 --contact-sheet
 
-# 查看所有内置 SFX 音效、AI 视频风格预设、字幕风格与火柴人姿态
+# 查看所有内置主题、SFX 音效、AI 视频风格预设、字幕风格、火柴人姿态与静音裁剪后端状态
 social-pub assets
+
+# 从 TrendRadar 导出的热榜 JSON/Markdown 一键生成瑞士杂志风 spec.json 草案
+social-pub init-spec --from-trend trends.json --theme swiss_editorial --out posts/today-trends.spec.json
+
+# 将 baoyu-xhs-images 等外部生成的图片目录一键打包为可发布 spec.json
+social-pub import-cards outputs/baoyu-cards --title "AI 工作流实测复盘" --out posts/baoyu-pack.spec.json
+
+# 自动剪掉口播视频/音频中的空白静音段（优先 auto-editor，未装自动回退内置 FFmpeg）
+social-pub trim-silence raw_talk.mp4 --out clean_talk.mp4
+
+# 从视频与 SRT 字幕精确抽帧拼接电影感原生字幕金句长图（保留原视频字幕像素，不做 OCR 重绘）
+social-pub quote-card interview.mp4 --srt interview.srt --lines 12,13,14 --title "访谈金句" --out quote.png
+
+# 关键帧秒级预审（跳过全片编码，直出每镜黄金帧审核大图）+ 模板参数覆写
+social-pub render-video examples/stickman-whiteboard-demo.spec.json --stills --set audio.bpm=120
+
+# 成片交付离线 QA 质检 + BS.1770-4 短视频标准响度母带归一（-14 LUFS / -1.5 dBTP）
+social-pub qa-video outputs/demo.mp4 --normalize-loudness --out outputs/demo_mastered.mp4
 ```
 
 ### 5. 在 `spec.json` 中为不同平台微调差异与话题标签

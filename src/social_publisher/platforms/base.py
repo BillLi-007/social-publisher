@@ -30,6 +30,11 @@ class PlatformSpec:
     title_count_mode: str = "xhs"    # xhs(半角0.5全角1) | chars(按字符计数)
     min_tags: int = 3                # 推荐最少热门话题数
     max_tags: int = 8                # 推荐最多热门话题数（发布器按上限截断防堆砌）
+    max_image_bytes: int = 20 * 1024 * 1024
+    max_video_bytes: int = 4 * 1024 * 1024 * 1024
+    max_video_duration_sec: float = 900.0
+    cooldown_minutes: int = 60       # 同平台直发建议冷却间隔（防高频自动化风控）
+    daily_publish_limit: int = 5     # 单日直发建议上限
 
 
 @dataclass(frozen=True)
@@ -47,6 +52,9 @@ class ImagePublishTask:
     screenshot_path: str = ""
     strict_lint: bool = False
     skip_lint: bool = False
+    ai_disclosure: str = ""          # "" | "none" | "ai_assisted" | "ai_generated"
+    allow_direct_publish: bool = False  # 必须显式确认才放行 publish 直发，默认防无人值守托管风控
+    extra_texts: tuple[tuple[str, str], ...] = ()  # 图卡文案等扩展扫描源
 
 
 @dataclass(frozen=True)
@@ -66,6 +74,9 @@ class VideoPublishTask:
     screenshot_path: str = ""
     strict_lint: bool = False
     skip_lint: bool = False
+    ai_disclosure: str = ""          # "" | "none" | "ai_assisted" | "ai_generated"
+    allow_direct_publish: bool = False  # 必须显式确认才放行 publish 直发，默认防无人值守托管风控
+    extra_texts: tuple[tuple[str, str], ...] = ()  # 分镜字幕与口播旁白等扩展扫描源
 
 
 class PlatformPublisher(ABC):

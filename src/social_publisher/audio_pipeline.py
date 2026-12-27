@@ -638,6 +638,17 @@ def _stage_video_ref(
 
     dst = ctx.temp_dir / f"{stem}{ext}"
     shutil.copy2(src, dst)
+
+    # 支持在 video_clip 分镜中通过 trimSilence 自动裁剪口播静音气口
+    trim_raw = target.get("trimSilence")
+    if trim_raw:
+        from .silence_trimmer import parse_trim_silence_config, trim_media_silence
+
+        trim_cfg = parse_trim_silence_config(trim_raw)
+        trimmed_dst = ctx.temp_dir / f"{stem}-trimmed{ext}"
+        trim_res = trim_media_silence(dst, trimmed_dst, trim_cfg)
+        dst = Path(trim_res.output_path)
+
     target["videoSrc"] = f"_render_audio/{ctx.job_id}/{dst.name}"
     target.pop("videoUrl", None)
 
@@ -964,6 +975,23 @@ def prepare_audio_props(
         for slide in slides:
             slide.pop("sfxTracks", None)
 
+    # 2.5 BeatGrid 音画节拍网格量化（可选 audio.bpm）：向上吸附分镜时长与 SFX 触发点，兼顾口播不截断与抖音卡点节奏
+    bpm = float(audio_cfg.get("bpm") or 0.0)
+    beat_division = max(1, min(8, int(audio_cfg.get("beatDivision") or 2)))
+    if bpm > 0:
+        grid_step = 60.0 / bpm / beat_division
+        for slide in slides:
+            raw_dur = max(min_slide_sec, float(slide.get("durationSec") or 3.5))
+            snapped_dur = math.ceil(raw_dur / grid_step - 1e-6) * grid_step
+            slide["durationSec"] = round(max(raw_dur, snapped_dur), 3)
+            tracks = slide.get("sfxTracks")
+            if isinstance(tracks, list):
+                max_offset = max(0.0, slide["durationSec"] - 0.15)
+                for tr in tracks:
+                    if isinstance(tr, dict) and tr.get("offsetSec") is not None:
+                        snapped_off = round(round(float(tr["offsetSec"]) / grid_step) * grid_step, 3)
+                        tr["offsetSec"] = max(0.0, min(max_offset, snapped_off))
+
     # 3. 若需要 BGM（bgm / full），解析内置或自定义音乐并写入音量、闪避与动态字幕风格参数
     bgm_src = ""
     if mode in ("bgm", "full"):
@@ -983,6 +1011,10 @@ def prepare_audio_props(
         "voiceVolume": float(audio_cfg.get("voiceVolume", 1.0)),
         "showCaptions": bool(audio_cfg.get("showCaptions", mode in ("voiceover", "full"))),
         "captionStyle": caption_style,
+        "bpm": bpm if bpm > 0 else 0.0,
+        "beatDivision": beat_division if bpm > 0 else 0,
+        "loudnessTargetLufs": float(audio_cfg.get("loudnessTargetLufs", -14.0)),
+        "loudnessTruePeak": float(audio_cfg.get("loudnessTruePeak", -1.5)),
     }
     resolved["slides"] = slides
     total_dur = round(sum(float(s.get("durationSec", 3.5)) for s in slides), 2)

@@ -9,10 +9,12 @@ AI 只需检索核验事实并产出 1 份 `spec.json`，交给 `social-pub run 
   "title": "建议收藏！2025中外AI大事件盘点",
   "content": "正文内容（支持 \\n 换行，建议 750~900 UTF-16 字符）",
   "tags": ["人工智能", "大模型", "AIAgent", "AI编程", "DeepSeek", "科技前沿"],
+  "ai_disclosure": "ai_assisted",
   "theme": "editorial_light",
   "platforms": {
     "douyin": {
-      "tags": ["人工智能", "大模型", "AIAgent", "科技改变生活"]
+      "tags": ["人工智能", "大模型", "AIAgent", "科技改变生活"],
+      "ai_disclosure": "ai_assisted"
     }
   },
   "cards": [ ... ]
@@ -22,7 +24,14 @@ AI 只需检索核验事实并产出 1 份 `spec.json`，交给 `social-pub run 
 - `title`：必填，≤ 20 字（小红书口径）；抖音可在 `platforms.douyin.title` 覆盖（≤ 30 字）。
 - `content` 或 `content_file`：二选一必填，含标签总长 ≤ 1000 UTF-16（小红书推荐 ≤ 920，抖音推荐 ≤ 800）。
 - `tags`（推荐必填）：内容相关热门话题词数组（可不带 `#`），支持在 `platforms.<name>.tags` 按平台定制（**小红书建议 4–8 个，抖音建议 3–5 个高热垂类词**）。发布器会自动剥离正文末尾重复 `#话题` 并逐个键入 `#` 触发平台官方联想弹窗，按「相关性 + 播放/浏览热度」自动点选官方热门蓝标话题。
-- `theme`：可选，支持 `editorial_light`（默认浅灰蓝网格）、`warm_paper`（米白暖杂志）、`mint_tech`（清新青绿科技）、`cyber_tech`（暗黑赛博科技风）、`glass_aurora`（浅色极光玻璃风）。
+- `ai_disclosure`（合规推荐）：官方 AI 合成内容自主声明级别，可选 `"none"` / `"ai_assisted"` / `"ai_generated"`（支持在 `platforms.<name>.ai_disclosure` 覆盖）。设为 `ai_assisted` 或 `ai_generated` 时，发布器将自动勾选小红书「内容类型声明 → 笔记含AI合成内容」或抖音「自主声明 → 内容由AI生成」；若页面控件未定位成功且处于直发模式，发布器将强制阻止裸发并转交人工勾选。
+- **合规预检与直发门禁**：`social-pub lint` / `run` 会同时扫描标题、正文、全部 `cards[]` 图卡文字、`slides[]` 分镜与 `narration` 口播稿以及媒体规格与本地发布频控（外链、自曝 AI 自动发布/托管、私域导流、翻墙等硬红线直接阻断）；`--action publish` 默认受合规门禁保护，需显式追加 `--confirm-direct-publish` 才允许程序直接点击发布，日常强烈推荐 `--action draft` 或 `--action preview` 人机协同终审。
+- `theme`：可选，支持 `editorial_light`（默认浅灰蓝网格）、`warm_paper`（米白暖杂志）、`mint_tech`（清新青绿科技）、`cyber_tech`（暗黑赛博科技风）、`glass_aurora`（浅色极光玻璃风）、`swiss_editorial`（瑞士网格杂志编辑风：纸感底色 + 朱红点缀 + 利落印刷边框，专攻小红书 3:4 组图）。
+- **DOM 布局溢出自检**：`render` / `run` 渲染每张 HTML 卡片时自动执行 Playwright DOM 溢出/边界裁切/文本截断检测并在 JSON 结果输出 `layout_validation`；追加 `--strict-layout` 可在发现溢出错误时直接阻断输出。
+- **视频原生字幕金句长图（`type: "subtitle_quote"`）**：可在 `cards[]` 中声明 `{ "type": "subtitle_quote", "video": "demo.mp4", "timestamps": [12.4, 15.8, 19.2], "subtitle_band_ratio": 0.16, "title": "访谈金句", "footer": "出处说明" }`（亦支持 `"subtitle_file": "demo.srt"` 搭配 `"keywords"` 或 `"line_indices"`），直接从原片精确抽帧拼接原生字幕像素。
+- **口播静音自动剪辑（`trimSilence`）**：在 `video_clip` 分镜或 `clips[]` 子项中可配置 `"trimSilence": true` 或对象 `{ "thresholdDb": -35, "minSilenceSec": 0.45, "marginSec": 0.12, "backend": "auto" }`，优先调用本机 `auto-editor`，未安装时自动回退内置 FFmpeg 静音裁剪。
+- **BeatGrid 音画节拍网格与 BS.1770-4 响度母带**：在视频 `audio` 配置中可选 `"bpm": 120`、` "beatDivision": 2`（将镜长与 SFX 触发点吸附到最近拍点/半拍），以及 `"normalizeLoudness": true`、`"loudnessTargetLufs": -14.0`、`"loudnessTruePeak": -1.5`（亦可通过 CLI `--normalize-loudness` 或 `social-pub qa-video` 执行交付前响度归一与黑帧/静音/同步 QA）。
+- **模板参数化批量覆写（`--set` / `--params-json`）**：`run` / `render` / `render-video` / `lint` 均支持不改原模板文件直接覆写任意点路径字段（如 `--set theme=swiss_editorial --set title="新标题" --set audio.bpm=120`），视频支持 `--stills` 秒级直出关键帧审核拼图。
 - `cards`：有序页面数组（1~18 页），自动生成 `01 / NN` 页码。也支持 `images` 字段直接引用现成图片列表。
 
 ---

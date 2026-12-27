@@ -8,16 +8,22 @@
 from __future__ import annotations
 
 import copy
+import json
 import math
+import re
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
 from typing import Any
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageStat
 
 from .audio_pipeline import find_bundled_binary
 from .video_gen import probe_video_meta
+
+_LOUDNORM_JSON_RE = re.compile(r"\{[^{}]*\"input_i\"[^{}]*\}", re.DOTALL)
+_SILENCE_DUR_RE = re.compile(r"silence_end:\s*([0-9.]+)\s*\|\s*silence_duration:\s*([0-9.]+)")
 
 
 def _estimate_slide_duration(slide: dict[str, Any]) -> float:
@@ -195,3 +201,373 @@ def generate_contact_sheet(
         out_png.parent.mkdir(parents=True, exist_ok=True)
         sheet.save(out_png, format="PNG")
     return out_png
+
+
+def compose_stills_sheet(
+    stills: list[tuple[str, Path]],
+    out_png: Path,
+    *,
+    header_title: str = "Key Stills Preview",
+    cols: int = 3,
+    tile_width: int = 380,
+) -> Path:
+    """将多张关键帧静图拼装为审核 Contact Sheet（供 --stills 秒级预审使用）。"""
+    if not stills:
+        raise ValueError("stills 列表为空，无法拼装审核图")
+
+    tiles: list[tuple[str, Image.Image]] = []
+    for label, img_path in stills:
+        if not img_path.is_file():
+            continue
+        with Image.open(img_path) as img:
+            rgb = img.convert("RGB")
+            aspect = rgb.height / max(1, rgb.width)
+            tile_h = max(120, int(round(tile_width * aspect)))
+            tiles.append((label, rgb.resize((tile_width, tile_h), Image.Resampling.LANCZOS)))
+
+    if not tiles:
+        raise RuntimeError("未能读取任何有效关键帧图片")
+
+    tile_h = tiles[0][1].height
+    actual_cols = min(max(1, cols), len(tiles))
+    rows = int(math.ceil(len(tiles) / actual_cols))
+    pad = 16
+    header_h = 64
+    footer_bar_h = 34
+
+    sheet_w = pad + actual_cols * (tile_width + pad)
+    sheet_h = header_h + pad + rows * (tile_h + footer_bar_h + pad)
+    sheet = Image.new("RGB", (sheet_w, sheet_h), (15, 23, 42))
+    draw = ImageDraw.Draw(sheet)
+
+    title_font = _load_font(22)
+    badge_font = _load_font(18)
+    draw.text((pad, 20), f"{header_title}  |  {len(tiles)} slides", fill=(248, 250, 252), font=title_font)
+
+    for idx, (label, tile) in enumerate(tiles):
+        r = idx // actual_cols
+        c = idx % actual_cols
+        x = pad + c * (tile_width + pad)
+        y = header_h + pad + r * (tile_h + footer_bar_h + pad)
+        sheet.paste(tile, (x, y))
+        draw.rectangle((x, y, x + tile_width - 1, y + tile_h + footer_bar_h - 1), outline=(71, 85, 105), width=2)
+        draw.rectangle((x + 1, y + tile_h, x + tile_width - 2, y + tile_h + footer_bar_h - 2), fill=(30, 41, 59))
+        draw.text((x + 12, y + tile_h + 6), label, fill=(56, 189, 248), font=badge_font)
+
+    out_png.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(out_png, format="PNG")
+    return out_png
+
+
+def _safe_float(raw: Any, default: float = -99.0) -> float:
+    """将 FFmpeg loudnorm 输出的数值字符串（含 -inf/inf）安全转为浮点。"""
+    try:
+        val = float(raw)
+        return val if math.isfinite(val) else default
+    except (TypeError, ValueError):
+        return default
+
+
+def measure_audio_loudness(
+    media_path: str | Path,
+    *,
+    target_lufs: float = -14.0,
+    true_peak: float = -1.5,
+    lra: float = 11.0,
+) -> dict[str, Any]:
+    """使用内置 FFmpeg loudnorm 执行 ITU-R BS.1770-4 响度与真峰值测量。"""
+    src = Path(media_path).resolve()
+    if not src.is_file():
+        raise FileNotFoundError(f"待测媒体文件不存在：{src}")
+
+    ffmpeg = find_bundled_binary("ffmpeg")
+    filt = f"loudnorm=I={target_lufs:.1f}:TP={true_peak:.1f}:LRA={lra:.1f}:print_format=json"
+    proc = subprocess.run(
+        [ffmpeg, "-hide_banner", "-i", str(src), "-vn", "-af", filt, "-f", "null", "-"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(f"BS.1770-4 响度测量失败：{proc.stderr.strip() or proc.stdout.strip()}")
+
+    matches = _LOUDNORM_JSON_RE.findall(proc.stderr or "")
+    if not matches:
+        raise RuntimeError("FFmpeg loudnorm 未返回有效 JSON 测量结果（可能无音频轨）")
+
+    raw_json = json.loads(matches[-1])
+    return {
+        "integrated_lufs": round(_safe_float(raw_json.get("input_i")), 2),
+        "true_peak_dbtp": round(_safe_float(raw_json.get("input_tp")), 2),
+        "lra_lu": round(_safe_float(raw_json.get("input_lra"), 0.0), 2),
+        "threshold_lufs": round(_safe_float(raw_json.get("input_thresh")), 2),
+        "target_offset_lu": round(_safe_float(raw_json.get("target_offset"), 0.0), 2),
+        "raw": raw_json,
+    }
+
+
+def normalize_video_loudness(
+    video_path: str | Path,
+    out_path: str | Path | None = None,
+    *,
+    target_lufs: float = -14.0,
+    true_peak: float = -1.5,
+    lra: float = 11.0,
+) -> dict[str, Any]:
+    """对成片执行两遍 BS.1770-4 响度母带归一（视频流 -c:v copy 无损透传，仅音频标准化至目标 LUFS）。"""
+    src = Path(video_path).resolve()
+    if not src.is_file():
+        raise FileNotFoundError(f"待母带处理视频不存在：{src}")
+
+    ffprobe = find_bundled_binary("ffprobe")
+    stream_info = _probe_streams_detail(src, ffprobe)
+    if not stream_info["has_audio"]:
+        return {
+            "applied": False,
+            "reason": "no_audio_stream",
+            "output": str(src),
+        }
+
+    measured = measure_audio_loudness(src, target_lufs=target_lufs, true_peak=true_peak, lra=lra)
+    if measured["integrated_lufs"] <= -70.0:
+        return {
+            "applied": False,
+            "reason": "silent_audio_track",
+            "before": {k: v for k, v in measured.items() if k != "raw"},
+            "output": str(src),
+        }
+
+    raw = measured["raw"]
+    in_place = out_path is None or Path(out_path).resolve() == src
+    dst = src if in_place else Path(out_path).resolve()
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp_out = dst.with_name(f"{dst.stem}.loudnorm_tmp{dst.suffix}")
+
+    ffmpeg = find_bundled_binary("ffmpeg")
+    filt = (
+        f"loudnorm=I={target_lufs:.1f}:TP={true_peak:.1f}:LRA={lra:.1f}"
+        f":measured_I={raw['input_i']}:measured_TP={raw['input_tp']}"
+        f":measured_LRA={raw['input_lra']}:measured_thresh={raw['input_thresh']}"
+        f":offset={raw['target_offset']}:linear=true:print_format=summary"
+    )
+    cmd = [
+        ffmpeg,
+        "-y",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-i",
+        str(src),
+        "-c:v",
+        "copy",
+        "-af",
+        filt,
+        "-c:a",
+        "aac",
+        "-b:a",
+        "192k",
+        "-movflags",
+        "+faststart",
+        str(tmp_out),
+    ]
+    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    if proc.returncode != 0 or not tmp_out.is_file():
+        tmp_out.unlink(missing_ok=True)
+        raise RuntimeError(f"BS.1770-4 音频母带归一失败：{proc.stderr.strip() or proc.stdout.strip()}")
+
+    shutil.move(str(tmp_out), str(dst))
+    after = measure_audio_loudness(dst, target_lufs=target_lufs, true_peak=true_peak, lra=lra)
+    return {
+        "applied": True,
+        "output": str(dst),
+        "target_lufs": target_lufs,
+        "target_true_peak": true_peak,
+        "before": {k: v for k, v in measured.items() if k != "raw"},
+        "after": {k: v for k, v in after.items() if k != "raw"},
+    }
+
+
+def _probe_streams_detail(video_path: Path, ffprobe_bin: str) -> dict[str, Any]:
+    """用 ffprobe 解析视频轨、音频轨时长与基础编码规格。"""
+    proc = subprocess.run(
+        [
+            ffprobe_bin,
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration,bit_rate,size:stream=codec_type,codec_name,width,height,r_frame_rate,duration,sample_rate,channels",
+            "-of",
+            "json",
+            str(video_path),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(f"ffprobe 探测视频流失败：{proc.stderr.strip() or proc.stdout.strip()}")
+
+    payload = json.loads(proc.stdout or "{}")
+    fmt = payload.get("format") or {}
+    streams = payload.get("streams") or []
+    v_stream = next((s for s in streams if s.get("codec_type") == "video"), None)
+    a_stream = next((s for s in streams if s.get("codec_type") == "audio"), None)
+
+    fmt_dur = _safe_float(fmt.get("duration"), 0.0)
+    v_dur = _safe_float(v_stream.get("duration"), fmt_dur) if v_stream else 0.0
+    a_dur = _safe_float(a_stream.get("duration"), fmt_dur) if a_stream else 0.0
+
+    fps = 0.0
+    if v_stream and v_stream.get("r_frame_rate"):
+        parts = str(v_stream["r_frame_rate"]).split("/")
+        if len(parts) == 2 and float(parts[1]) > 0:
+            fps = round(float(parts[0]) / float(parts[1]), 2)
+
+    return {
+        "duration_sec": round(fmt_dur, 3),
+        "size_mb": round(_safe_float(fmt.get("size"), 0.0) / (1024 * 1024), 2),
+        "has_video": v_stream is not None,
+        "has_audio": a_stream is not None,
+        "width": int(v_stream.get("width") or 0) if v_stream else 0,
+        "height": int(v_stream.get("height") or 0) if v_stream else 0,
+        "fps": fps,
+        "video_codec": str(v_stream.get("codec_name") or "") if v_stream else "",
+        "audio_codec": str(a_stream.get("codec_name") or "") if a_stream else "",
+        "video_duration_sec": round(v_dur, 3),
+        "audio_duration_sec": round(a_dur, 3),
+        "av_sync_diff_sec": round(abs(v_dur - a_dur), 3) if (v_stream and a_stream) else 0.0,
+    }
+
+
+def _detect_long_silences(video_path: Path, ffmpeg_bin: str, min_silence_sec: float) -> list[dict[str, float]]:
+    """通过 FFmpeg silencedetect 检出超过阈值的异常长静音段。"""
+    proc = subprocess.run(
+        [
+            ffmpeg_bin,
+            "-hide_banner",
+            "-i",
+            str(video_path),
+            "-vn",
+            "-af",
+            f"silencedetect=noise=-45dB:d={max(0.5, min_silence_sec):.2f}",
+            "-f",
+            "null",
+            "-",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        return []
+    hits: list[dict[str, float]] = []
+    for m in _SILENCE_DUR_RE.finditer(proc.stderr or ""):
+        end_s = float(m.group(1))
+        dur_s = float(m.group(2))
+        hits.append({"start_sec": round(max(0.0, end_s - dur_s), 2), "end_sec": round(end_s, 2), "duration_sec": round(dur_s, 2)})
+    return hits
+
+
+def _inspect_sampled_frames(video_path: Path, ffmpeg_bin: str, duration: float, sample_frames: int) -> tuple[list[float], bool]:
+    """均匀抽帧并用 Pillow 统计亮度与帧间差分，识别黑屏帧与全片画面冻结。"""
+    count = max(3, min(16, int(sample_frames)))
+    timestamps = [round(min(max(0.05, duration - 0.1), duration * (i + 0.5) / count), 2) for i in range(count)]
+    black_frames: list[float] = []
+    grays: list[Image.Image] = []
+
+    with tempfile.TemporaryDirectory(prefix="social_pub_qa_") as tmp_str:
+        tmp_dir = Path(tmp_str)
+        for idx, ts in enumerate(timestamps, start=1):
+            fp = tmp_dir / f"f_{idx:02d}.png"
+            proc = subprocess.run(
+                [ffmpeg_bin, "-y", "-v", "error", "-ss", f"{ts:.2f}", "-i", str(video_path), "-frames:v", "1", str(fp)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if proc.returncode != 0 or not fp.is_file():
+                continue
+            with Image.open(fp) as im:
+                gray = im.convert("L").resize((160, 160), Image.Resampling.BILINEAR)
+                stat = ImageStat.Stat(gray)
+                if stat.mean[0] < 8.0 and stat.stddev[0] < 6.0:
+                    black_frames.append(ts)
+                grays.append(gray)
+
+    frozen = False
+    if len(grays) >= 3:
+        diffs = [
+            ImageStat.Stat(ImageChops.difference(grays[i], grays[i + 1])).mean[0]
+            for i in range(len(grays) - 1)
+        ]
+        frozen = all(d < 0.8 for d in diffs)
+    return black_frames, frozen
+
+
+def inspect_video_delivery(
+    video_path: str | Path,
+    *,
+    target_lufs: float = -14.0,
+    max_true_peak: float = -0.8,
+    max_silence_sec: float = 3.0,
+    sample_frames: int = 8,
+) -> dict[str, Any]:
+    """执行交付前离线成片 QA 质检（流规格 / 音画同步 / BS.1770-4 响度与削波 / 黑帧 / 画面冻结 / 异常静音）。"""
+    vid = Path(video_path).resolve()
+    if not vid.is_file():
+        raise FileNotFoundError(f"待质检视频不存在：{vid}")
+
+    ffmpeg = find_bundled_binary("ffmpeg")
+    ffprobe = find_bundled_binary("ffprobe")
+    streams = _probe_streams_detail(vid, ffprobe)
+
+    errors: list[str] = []
+    warnings: list[str] = []
+
+    if not streams["has_video"] or streams["width"] <= 0 or streams["height"] <= 0:
+        errors.append("缺少有效视频画面轨或分辨率异常")
+    if streams["duration_sec"] < 0.5:
+        errors.append(f"视频时长过短（{streams['duration_sec']}s）")
+    if streams["av_sync_diff_sec"] > 0.45:
+        warnings.append(
+            f"音画轨时长偏差 {streams['av_sync_diff_sec']}s（视频 {streams['video_duration_sec']}s vs 音频 {streams['audio_duration_sec']}s）"
+        )
+
+    loudness: dict[str, Any] = {}
+    long_silences: list[dict[str, float]] = []
+    if streams["has_audio"]:
+        measured = measure_audio_loudness(vid, target_lufs=target_lufs)
+        loudness = {k: v for k, v in measured.items() if k != "raw"}
+        lufs = loudness["integrated_lufs"]
+        tp = loudness["true_peak_dbtp"]
+        if lufs <= -60.0:
+            warnings.append("音频轨近似纯静音（<-60 LUFS）；若非刻意 silent 模式请检查配音/BGM")
+        else:
+            if lufs < target_lufs - 6.0:
+                warnings.append(f"综合响度偏低（{lufs} LUFS，短视频推荐 {target_lufs} LUFS），建议开启 --normalize-loudness")
+            elif lufs > target_lufs + 3.0:
+                warnings.append(f"综合响度偏高（{lufs} LUFS，推荐 ≤ {target_lufs + 3.0} LUFS），易被平台强压失真")
+            if tp > max_true_peak:
+                warnings.append(f"音频真峰值过高（{tp} dBTP > {max_true_peak} dBTP），存在削波破音风险")
+        long_silences = _detect_long_silences(vid, ffmpeg, max_silence_sec)
+        if long_silences:
+            warnings.append(f"检出 {len(long_silences)} 段超过 {max_silence_sec}s 的长静音（首段 {long_silences[0]['start_sec']}s~{long_silences[0]['end_sec']}s）")
+
+    black_frames, frozen = _inspect_sampled_frames(vid, ffmpeg, max(0.5, streams["duration_sec"]), sample_frames)
+    if black_frames:
+        warnings.append(f"检出 {len(black_frames)} 处疑似纯黑帧（时间点：{black_frames[:4]}s）")
+    if frozen and streams["duration_sec"] >= 3.0:
+        warnings.append("采样帧间画面几乎无变化，疑似渲染静帧卡死，请复查动效或 Contact Sheet")
+
+    return {
+        "ok": len(errors) == 0,
+        "clean": len(errors) == 0 and len(warnings) == 0,
+        "video": str(vid),
+        "streams": streams,
+        "loudness": loudness,
+        "black_frames": black_frames,
+        "frozen_suspected": frozen,
+        "long_silences": long_silences,
+        "errors": errors,
+        "warnings": warnings,
+    }

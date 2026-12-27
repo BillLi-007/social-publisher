@@ -1,0 +1,93 @@
+{
+  "mode": "video",
+  "theme": "cyber_tech",
+  "title": "30秒古寺雪夜AI短片，拆解三段硬切写法",
+  "ai_disclosure": "ai_generated",
+  "tags": [
+    "AI视频",
+    "AI创作",
+    "提示词",
+    "影视分镜"
+  ],
+  "content": "做 AI 氛围短片最容易翻车的，是切完镜头画风和场景全漂了。\n\n这条 30 秒《古寺雪夜》实测用的是「统一提示词 + 三段分镜 + 硬切拼接」结构：3 段各 10 秒，每段拆 4 个 2.5 秒镜头，直接硬切不加淡入淡出，整条片子只留风雪、远钟和石渠流水环境音。\n\n【三段共用的统一提示词骨架】\n1. 画面锚点：16:9 横屏写实电影感，同一座中国传统古寺、同一场雪、同一夜晚，固定瓦檐、木廊、石香炉、铜铃、松树、月洞门形制。\n2. 色彩与光线：灰白、青灰冷色调，只允许纸灯笼、蜡烛与殿门透出微暖光；明确排除日光、人物、文字水印，佛像石刻不加发光效果。\n3. 运镜与声音：缓慢横移、推近或拉远，不急晃不变焦；只保留风雪声、烛火轻响、第三段远处一声沉闷钟响和结尾流水声，去掉旁白与人声。\n\n【三段 12 镜节奏拆解】\n第一段「雪落寒檐」0-10s：瓦檐落雪横移 → 寺顶没入飞雪 → 廊下纸灯笼 → 青石阶薄雪足印。\n第二段「炉烟入雪」10-20s：白蜡火苗低伏 → 石香炉细烟斜吹 → 苍松雪幕流动 → 月洞门框雪景。\n第三段「钟寂雪深」20-30s：覆雪铜铃配远钟 → 大雄宝殿香炉微灯 → 崖壁古朴佛龛 → 石渠残冰枯莲金鱼拉远收尾。\n\n实操时把上面两块拼在一起分三次生成，最后剪辑软件硬切接齐就行。实测这套写法适合静景空镜，如果涉及复杂人物动作，仍需额外锁角色参考图。完整逐字提示词放在评论区，欢迎分享你的出片工具和实测效果。",
+  "brand": "AI 电影分镜拆解 · 古寺雪夜",
+  "video": {
+    "composition": "XhsDeck916"
+  },
+  "audio": {
+    "mode": "silent",
+    "showCaptions": false
+  },
+  "platforms": {
+    "douyin": {
+      "title": "30秒电影感AI古寺雪夜，拆解统一提示词加三段分镜硬切法",
+      "tags": [
+        "AI短片",
+        "AI创作",
+        "提示词",
+        "影视分镜"
+      ],
+      "composition": "XhsDeck916",
+      "ai_disclosure": "ai_generated"
+    }
+  },
+  "slides": [
+    {
+      "kind": "video_clip",
+      "clipLayout": "letterbox",
+      "cleanStage": false,
+      "tag": "PART 01 · 雪落寒檐 (0–10s)",
+      "title": "统一提示词 + 三段分镜\n30 秒电影感 AI 短片写法",
+      "subtitle": "三段共用同一古寺雪夜设定 · 每段 4 镜 × 2.5s 硬切",
+      "summary": "镜1 雪压檐角横移 · 镜2 寺顶没入飞雪 · 镜3 廊下雪灯微颤 · 镜4 青石阶薄雪足印",
+      "footer": "统一提示词 × 三段硬切 · 完整提示词见正文与评论区",
+      "accent": "#38BDF8",
+      "transition": "fade",
+      "video": "assets/2026-12-27-snowy-temple-ai-video/source.mp4",
+      "clipStartSec": 0,
+      "clipEndSec": 10,
+      "durationSec": 10,
+      "loop": false,
+      "clipAudio": "keep",
+      "clipVolume": 1.0
+    },
+    {
+      "kind": "video_clip",
+      "clipLayout": "letterbox",
+      "cleanStage": false,
+      "tag": "PART 02 · 炉烟入雪 (10–20s)",
+      "title": "画风不漂移的关键：\n锁死场景与微暖光克制",
+      "subtitle": "灰白青灰冷调主色 · 仅烛火与灯笼微暖 · 禁日光人物神光",
+      "summary": "镜5 白蜡低伏火苗 · 镜6 香炉细烟斜吹 · 镜7 苍松雪幕流动 · 镜8 月洞门框雪景",
+      "footer": "三段复用同一建筑、飞雪与冷暖光影锚点",
+      "accent": "#F59E0B",
+      "transition": "fade",
+      "video": "assets/2026-12-27-snowy-temple-ai-video/source.mp4",
+      "clipStartSec": 10,
+      "clipEndSec": 20,
+      "durationSec": 10,
+      "loop": false,
+      "clipAudio": "keep",
+      "clipVolume": 1.0
+    },
+    {
+      "kind": "video_clip",
+      "clipLayout": "letterbox",
+      "cleanStage": false,
+      "tag": "PART 03 · 钟寂雪深 (20–30s)",
+      "title": "三段硬切自然收尾\n只留风雪、远钟与流水声",
+      "subtitle": "不要旁白与夸张音效 · 结尾雪落石渠残冰拉远不淡出",
+      "summary": "镜9 廊下铜铃配远钟 · 镜10 宝殿香炉微灯 · 镜11 崖壁佛龛 · 镜12 石渠残冰金鱼",
+      "footer": "适合静景空镜 · 完整三段逐字提示词见评论区",
+      "accent": "#94A3B8",
+      "transition": "fade",
+      "video": "assets/2026-12-27-snowy-temple-ai-video/source.mp4",
+      "clipStartSec": 20,
+      "clipEndSec": 30.04,
+      "durationSec": 10,
+      "loop": false,
+      "clipAudio": "keep",
+      "clipVolume": 1.0
+    }
+  ]
+}

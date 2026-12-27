@@ -310,7 +310,7 @@ export const VideoClipScene: React.FC<VideoClipSceneProps> = ({
                 <div />
               )}
               <div style={{ fontSize: 19, fontWeight: 800, color: "#94A3B8", letterSpacing: 3 }}>
-                CINEMA 16:9
+                CINEMA {(slide.clipAspectRatio || "16 / 9").replace(/\s*\/\s*/, ":")}
               </div>
             </div>
           ) : (
@@ -347,12 +347,12 @@ export const VideoClipScene: React.FC<VideoClipSceneProps> = ({
           )}
         </div>
 
-        {/* 中央 16:9 宽银幕视频画框 */}
+        {/* 中央宽银幕视频画框（支持 16:9 或 4:3 复古画幅） */}
         <div
           style={{
             position: "relative",
             width: "100%",
-            aspectRatio: "16 / 9",
+            aspectRatio: slide.clipAspectRatio || "16 / 9",
             borderRadius: 20,
             overflow: "hidden",
             border: `4px solid ${accent}`,

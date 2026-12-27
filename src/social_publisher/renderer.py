@@ -70,6 +70,15 @@ THEMES: dict[str, dict[str, str]] = {
         "primary": "#4F46E5",
         "aurora": "1",
     },
+    "swiss_editorial": {
+        "bg": "#F6F4EE",
+        "glow1": "rgba(217, 56, 30, 0.03)",
+        "glow2": "rgba(20, 20, 20, 0.02)",
+        "grid": "rgba(20, 20, 20, 0.048)",
+        "primary_grad": "linear-gradient(135deg, #141414 0%, #292524 100%)",
+        "primary": "#D9381E",
+        "swiss": "1",
+    },
 }
 
 CYBER_THEME_COLORS: tuple[str, ...] = ("#FB7185", "#38BDF8", "#C084FC", "#34D399")
@@ -205,7 +214,166 @@ body {{
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }}
 .footer-right {{ font-size: 19.5px; font-weight: 800; color: #38BDF8; flex-shrink: 0; white-space: nowrap; }}
-""" + (_cyber_dark_override_css() if t.get("dark") else (_glass_aurora_override_css() if t.get("aurora") else ""))
+""" + (
+        _cyber_dark_override_css()
+        if t.get("dark")
+        else (
+            _glass_aurora_override_css()
+            if t.get("aurora")
+            else (_swiss_editorial_override_css() if t.get("swiss") else "")
+        )
+    )
+
+
+def _swiss_editorial_override_css() -> str:
+    """瑞士网格与杂志编辑风高优先级覆写样式（克制纸感底色 + 国际朱红点缀 + 利落印刷边框）。"""
+    return """
+html body {
+  background-color: #F6F4EE !important;
+  background-image:
+    linear-gradient(rgba(20, 20, 20, 0.048) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(20, 20, 20, 0.048) 1px, transparent 1px) !important;
+  background-size: 32px 32px, 32px 32px !important;
+  color: #141414 !important;
+  font-family: "Noto Serif SC", "Source Han Serif SC", "Microsoft YaHei", "PingFang SC", sans-serif !important;
+}
+html body .canvas {
+  padding: 50px 54px 44px !important;
+}
+html body .top-bar {
+  padding-bottom: 16px !important;
+  border-bottom: 2px solid #141414 !important;
+  margin-bottom: 22px !important;
+}
+html body .pill {
+  background: transparent !important;
+  color: #141414 !important;
+  border: 1.5px solid #141414 !important;
+  border-radius: 2px !important;
+  padding: 7px 16px !important;
+  font-size: 19px !important;
+  font-weight: 800 !important;
+  letter-spacing: 2.2px !important;
+  text-transform: uppercase !important;
+  box-shadow: none !important;
+}
+html body .pill-dot {
+  width: 9px !important;
+  height: 9px !important;
+  border-radius: 0 !important;
+  background: #D9381E !important;
+}
+html body .page-num {
+  font-family: "Consolas", "SFMono-Regular", "Segoe UI", monospace !important;
+  color: #D9381E !important;
+  font-size: 22px !important;
+  letter-spacing: 2.5px !important;
+}
+html body .q-range {
+  color: #141414 !important;
+  letter-spacing: -0.5px !important;
+}
+html body .q-theme {
+  color: #57534E !important;
+}
+html body .highlight-line {
+  background: #141414 !important;
+  color: #FAF8F4 !important;
+  border-radius: 3px !important;
+  border-left: 8px solid #D9381E !important;
+  box-shadow: 6px 6px 0 rgba(20, 20, 20, 0.14) !important;
+}
+html body .topic-chip {
+  background: #FAF8F4 !important;
+  color: #1C1917 !important;
+  border: 1.5px solid #1C1917 !important;
+  border-radius: 2px !important;
+  box-shadow: none !important;
+}
+html body .q-card, html body .month-card, html body .col-box, html body .kpi-card,
+html body .panel, html body .list-card, html body .chart-wrap, html body .caption-card,
+html body .art-frame {
+  background: #FCFBF8 !important;
+  border: 1.5px solid #292524 !important;
+  border-radius: 4px !important;
+  box-shadow: 4px 4px 0 rgba(20, 20, 20, 0.08) !important;
+}
+html body .q-card::before {
+  height: 4px !important;
+  background: #D9381E !important;
+}
+html body .ag-item, html body .tier-card, html body .panel-note, html body .chart-note {
+  background: #F4F1EA !important;
+  border: 1px solid #D6D3CD !important;
+  border-radius: 3px !important;
+}
+html body .month-header, html body .col-head, html body .panel-head {
+  border-bottom: 1.5px solid #292524 !important;
+}
+html body .q-months, html body .col-sub, html body .panel-src, html body .tag-cat {
+  background: #EAE5DA !important;
+  color: #292524 !important;
+  border-radius: 2px !important;
+  border: 1px solid #C7C1B5 !important;
+}
+html body .badge {
+  border-radius: 2px !important;
+  font-weight: 800 !important;
+}
+html body .badge-cn {
+  background: #D9381E !important;
+  color: #FFFFFF !important;
+  border-color: #D9381E !important;
+}
+html body .badge-intl {
+  background: #141414 !important;
+  color: #FAF8F4 !important;
+  border-color: #141414 !important;
+}
+html body .q-code {
+  background: #141414 !important;
+  color: #FAF8F4 !important;
+  border-radius: 2px !important;
+  border-left: 5px solid #D9381E !important;
+  font-family: "Consolas", "SFMono-Regular", "Microsoft YaHei", monospace !important;
+}
+html body .list-num {
+  background: #141414 !important;
+  color: #FAF8F4 !important;
+  border-radius: 3px !important;
+  font-family: "Consolas", "SFMono-Regular", monospace !important;
+}
+html body .item-tag {
+  background: #EAE5DA !important;
+  color: #141414 !important;
+  border: 1px solid #C7C1B5 !important;
+  border-radius: 2px !important;
+}
+html body .tip-box {
+  background: #FDF4F2 !important;
+  border: 1.5px solid #D9381E !important;
+  border-left: 6px solid #D9381E !important;
+  border-radius: 3px !important;
+  color: #1C1917 !important;
+}
+html body .footer {
+  background: transparent !important;
+  color: #141414 !important;
+  border-top: 2px solid #141414 !important;
+  border-radius: 0 !important;
+  padding: 14px 4px 0 !important;
+  box-shadow: none !important;
+}
+html body .footer-left {
+  color: #44403C !important;
+  font-weight: 700 !important;
+}
+html body .footer-right {
+  color: #D9381E !important;
+  font-family: "Consolas", "SFMono-Regular", "Microsoft YaHei", monospace !important;
+  letter-spacing: 1px !important;
+}
+"""
 
 
 def _glass_aurora_override_css() -> str:
@@ -1170,8 +1338,98 @@ TEMPLATE_DISPATCH = {
 }
 
 
-def render_cards_from_spec(spec: dict[str, Any], out_dir: str | Path, *, base_dir: Path | None = None) -> list[str]:
-    """根据声明式 spec 字典渲染全部卡片（静图 PNG / ECharts / 插画混排 / 动态 WEBP）。"""
+_LAYOUT_CHECK_JS = """
+([vw, vh]) => {
+  const issues = [];
+  const docEl = document.documentElement;
+  const body = document.body;
+  const canvas = document.querySelector('.canvas') || body;
+
+  const rootOverflowY = Math.max(docEl.scrollHeight, body.scrollHeight, canvas.scrollHeight) - vh;
+  const rootOverflowX = Math.max(docEl.scrollWidth, body.scrollWidth, canvas.scrollWidth) - vw;
+  if (rootOverflowY > 6) {
+    issues.push({
+      kind: 'canvas_overflow_y',
+      severity: 'error',
+      detail: `整页内容纵向超出画布 ${Math.round(rootOverflowY)}px（可用高度 ${vh}px）`,
+      sample: '',
+    });
+  }
+  if (rootOverflowX > 6) {
+    issues.push({
+      kind: 'canvas_overflow_x',
+      severity: 'error',
+      detail: `整页内容横向超出画布 ${Math.round(rootOverflowX)}px（可用宽度 ${vw}px）`,
+      sample: '',
+    });
+  }
+
+  const selectors = [
+    '.q-card', '.month-card', '.col-box', '.kpi-card', '.panel',
+    '.list-card', '.caption-card', '.footer', '.tip-box', '.highlight-line',
+    '.item', '.ag-item', '.tier-card', 'h1', 'h2'
+  ];
+  const seen = new Set();
+  for (const sel of selectors) {
+    const nodes = document.querySelectorAll(sel);
+    for (const el of nodes) {
+      if (seen.has(el)) continue;
+      seen.add(el);
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) continue;
+      const text = (el.innerText || '').trim().replace(/\\s+/g, ' ').slice(0, 28);
+      if (rect.bottom > vh + 4) {
+        issues.push({
+          kind: 'element_clipped_bottom',
+          severity: 'error',
+          detail: `元素底部超出画布 ${Math.round(rect.bottom - vh)}px（${sel}）`,
+          sample: text,
+        });
+      }
+      if (rect.right > vw + 4 || rect.left < -4) {
+        issues.push({
+          kind: 'element_clipped_x',
+          severity: 'error',
+          detail: `元素左右超出画布边界（${sel}）`,
+          sample: text,
+        });
+      }
+      const style = window.getComputedStyle(el);
+      const isHiddenY = style.overflowY === 'hidden' || style.overflowY === 'clip';
+      if (isHiddenY && el.scrollHeight > el.clientHeight + 6) {
+        issues.push({
+          kind: 'text_truncated_y',
+          severity: 'warning',
+          detail: `容器内文本纵向被截断 ${Math.round(el.scrollHeight - el.clientHeight)}px（${sel}）`,
+          sample: text,
+        });
+      }
+      if (issues.length >= 8) break;
+    }
+    if (issues.length >= 8) break;
+  }
+  return issues;
+}
+"""
+
+
+def inspect_page_layout(page: Any, *, width: int = 1080, height: int = 1440) -> list[dict[str, Any]]:
+    """通过 Playwright DOM 测量自动检测页面溢出、边界裁切与容器文本截断，绝不返回 None。"""
+    raw = page.evaluate(_LAYOUT_CHECK_JS, [width, height])
+    if not isinstance(raw, list):
+        return []
+    return [item for item in raw if isinstance(item, dict)]
+
+
+def render_cards_from_spec(
+    spec: dict[str, Any],
+    out_dir: str | Path,
+    *,
+    base_dir: Path | None = None,
+    layout_report: list[dict[str, Any]] | None = None,
+    strict_layout: bool = False,
+) -> list[str]:
+    """根据声明式 spec 字典渲染全部卡片（静图 PNG / ECharts / 插画 / 字幕金句长图 / 动态 WEBP），并自动执行 DOM 布局溢出质检。"""
     cards = spec.get("cards", [])
     if not cards:
         return []
@@ -1182,6 +1440,7 @@ def render_cards_from_spec(spec: dict[str, Any], out_dir: str | Path, *, base_di
     resolve_base = (base_dir or target_dir).resolve()
     total = len(cards)
     rendered_paths: list[str] = []
+    strict_failures: list[str] = []
 
     from playwright.sync_api import sync_playwright
 
@@ -1199,6 +1458,15 @@ def render_cards_from_spec(spec: dict[str, Any], out_dir: str | Path, *, base_di
                     rendered_paths.append(str(src_img))
                     continue
 
+                if card_type == "subtitle_quote":
+                    from .quote_card import render_subtitle_quote_card
+
+                    filename = str(card.get("filename") or f"{idx:02d}-subtitle-quote.png")
+                    out_path = target_dir / filename
+                    saved = render_subtitle_quote_card(card, out_path, base_dir=resolve_base)
+                    rendered_paths.append(saved)
+                    continue
+
                 if card_type == "animated_webp":
                     filename = str(card.get("filename") or f"{idx:02d}-animated.webp")
                     out_path = target_dir / filename
@@ -1208,7 +1476,7 @@ def render_cards_from_spec(spec: dict[str, Any], out_dir: str | Path, *, base_di
 
                 builder = TEMPLATE_DISPATCH.get(card_type)
                 if builder is None:
-                    supported = list(TEMPLATE_DISPATCH) + ["animated_webp", "image"]
+                    supported = list(TEMPLATE_DISPATCH) + ["subtitle_quote", "animated_webp", "image"]
                     raise ValueError(f"第 {idx} 页不支持的卡片类型 '{card_type}'，支持: {supported}")
 
                 page_label = str(card.get("page_label") or f"{idx:02d} / {total:02d}")
@@ -1218,9 +1486,28 @@ def render_cards_from_spec(spec: dict[str, Any], out_dir: str | Path, *, base_di
                 page.set_content(html_doc, wait_until="load")
                 if card_type == "echarts":
                     page.wait_for_function("window.__ECHARTS_READY__ === true", timeout=10000)
+
+                issues = inspect_page_layout(page, width=1080, height=1440)
+                if layout_report is not None:
+                    layout_report.append(
+                        {
+                            "page": idx,
+                            "type": card_type,
+                            "file": str(out_path),
+                            "ok": not any(i.get("severity") == "error" for i in issues),
+                            "issues": issues,
+                        }
+                    )
+                if strict_layout and any(i.get("severity") == "error" for i in issues):
+                    summary = "; ".join(str(i.get("detail") or "") for i in issues if i.get("severity") == "error")
+                    strict_failures.append(f"第 {idx} 页({filename}): {summary}")
+
                 page.screenshot(path=str(out_path), full_page=False)
                 rendered_paths.append(str(out_path))
         finally:
             browser.close()
+
+    if strict_failures:
+        raise ValueError("卡片布局溢出校验未通过（--strict-layout）：\n" + "\n".join(strict_failures))
 
     return rendered_paths

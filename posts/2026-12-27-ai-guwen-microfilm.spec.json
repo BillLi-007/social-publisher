@@ -1,0 +1,96 @@
+{
+  "mode": "video",
+  "theme": "cyber_tech",
+  "title": "9000万播放AI古文微电影开源拆解",
+  "ai_disclosure": "ai_generated",
+  "tags": [
+    "古诗词",
+    "文言文",
+    "AI动画",
+    "开源项目"
+  ],
+  "content": "很多人拿 AI 做古诗词视频，还是古风图轮播加机械念课文，完播很难起来。这条 2 分 39 秒实拍拆解了一套 4:3 复古电影画幅的「AI 古文微电影」开源方案（《记承天寺夜游》全片节选），把标杆号 39 条涨粉 134 万、单合集破 9000 万播放的结构做成了可复用的 MIT 开源 Skill。\n\n【三段电影记忆闭环】\n1. 序幕先立情绪（约 40 秒）：开场先不背课文，用慢镜交代苏轼贬谪黄州的孤寂处境。\n2. 单时空慢拍正片（约 1.5–2 分钟）：每条 10 秒只写 1 个缓慢运镜 + 1 个完整动作，文眼金句由主角原生中文口型说出，避免鬼畜跳切。\n3. 零新增镜头成本的双语速记 + 中考考点尾卡：复用前文高光切片配「上白古文 + 下金译文」字幕，片尾毛玻璃渐显 3 个必考得分点。\n\n【防出戏的 4 个工程细节】\n▫️4:3 画幅（1440×1080）：手机竖屏比 16:9 高出 33%，底部天然留出双行字幕区。\n▫️Google Flow 原生「保存快照 → 首帧动画」：零本地上传像素级接力上一镜尾帧。\n▫️固定英文角色声线卡：连 10 岁书童都能锁住童声不串音。\n▫️本地合成一条不中断的古琴竹箫连续配乐，禁止每段视频各自乱配 BGM。\n\nGitHub 直接搜：10291124jcjc-dotcom/guwen-cinema-studio（内置《记承天寺夜游》《陋室铭》《岳阳楼记》《桃花源记》《小石潭记》《与朱元思书》6 套初中必背蓝图）。\n\n边界说明：需本机装 ffmpeg 并自备 Google Flow 额度或视频接口，复杂多人武打戏不建议直接套用。你更想先拍哪篇课本古文？欢迎评论区聊聊。",
+  "brand": "AI 短视频创造解析 · 古文微电影",
+  "video": {
+    "composition": "XhsDeck916"
+  },
+  "audio": {
+    "mode": "silent",
+    "showCaptions": false
+  },
+  "platforms": {
+    "douyin": {
+      "title": "4:3电影感AI古文微电影怎么做？拆解三段闭环与开源工具",
+      "tags": [
+        "古诗词",
+        "文言文",
+        "AI动画",
+        "开源项目"
+      ],
+      "composition": "XhsDeck916",
+      "ai_disclosure": "ai_generated"
+    }
+  },
+  "slides": [
+    {
+      "kind": "video_clip",
+      "clipLayout": "letterbox",
+      "clipAspectRatio": "4 / 3",
+      "cleanStage": false,
+      "tag": "PART 01 · 序幕高光与 4:3 画幅 (0:00–0:50)",
+      "title": "9000 万播放 AI 古文电影\n三段式记忆闭环拆解",
+      "subtitle": "4:3 复古电影画幅比 16:9 高出 33% · 序幕先铺苏轼贬谪情绪",
+      "summary": "开场先不急着念课文：历史序幕立情绪 → 单时空慢镜演剧情 → 双语速记 + 中考考点收尾",
+      "footer": "GitHub 搜索：10291124jcjc-dotcom/guwen-cinema-studio",
+      "accent": "#38BDF8",
+      "transition": "fade",
+      "video": "assets/2026-12-27-ai-guwen-microfilm/clip_2.mp4",
+      "clipStartSec": 0,
+      "clipEndSec": 49.6,
+      "durationSec": 49.6,
+      "loop": false,
+      "clipAudio": "keep",
+      "clipVolume": 1.0
+    },
+    {
+      "kind": "video_clip",
+      "clipLayout": "letterbox",
+      "clipAspectRatio": "4 / 3",
+      "cleanStage": false,
+      "tag": "PART 02 · 尾帧接力与宋音对白 (0:50–1:42)",
+      "title": "画风与人声不漂移：\n尾帧接力 + 角色声线锁",
+      "subtitle": "单镜 10 秒慢呼吸防跳切 · Flow 保存快照直连下一镜首帧",
+      "summary": "并肩入庭 → 积水竹柏影 → 苏轼仰月原生中文口型对白 → 尾帧接力一镜升空航拍满月",
+      "footer": "配乐由本地连续古琴竹箫统一合成，彻底告别切镜断音",
+      "accent": "#F59E0B",
+      "transition": "fade",
+      "video": "assets/2026-12-27-ai-guwen-microfilm/clip_1.mp4",
+      "clipStartSec": 0,
+      "clipEndSec": 52.0,
+      "durationSec": 52.0,
+      "loop": false,
+      "clipAudio": "keep",
+      "clipVolume": 1.0
+    },
+    {
+      "kind": "video_clip",
+      "clipLayout": "letterbox",
+      "clipAspectRatio": "4 / 3",
+      "cleanStage": false,
+      "tag": "PART 03 · 双语速记与中考考点 (1:42–2:39)",
+      "title": "零新增视频成本：\n双语全文速记 + 考点尾卡",
+      "subtitle": "复用前文高光切片配「上白古文 + 下金译文」· 尾卡逐条渐显",
+      "summary": "内置《记承天寺夜游》《陋室铭》《岳阳楼记》《桃花源记》《小石潭记》《与朱元思书》6 套蓝图",
+      "footer": "MIT 开源 Skill · 完整 5 步 SOP 与蓝图见正文",
+      "accent": "#94A3B8",
+      "transition": "fade",
+      "video": "assets/2026-12-27-ai-guwen-microfilm/clip_3.mp4",
+      "clipStartSec": 0,
+      "clipEndSec": 57.2,
+      "durationSec": 57.2,
+      "loop": false,
+      "clipAudio": "keep",
+      "clipVolume": 1.0
+    }
+  ]
+}
