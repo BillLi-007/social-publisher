@@ -55,9 +55,11 @@ from social_publisher.spec_scaffold import (
     parse_trend_source,
 )
 from social_publisher.topics import normalize_tags, parse_cli_tags
+from social_publisher.video_analyzer import analyze_reference_video
 from social_publisher.video_presets import list_video_style_presets
 from social_publisher.video_qa import (
     compose_stills_sheet,
+    generate_comparison_sheet,
     generate_contact_sheet,
     inspect_video_delivery,
     normalize_video_loudness,
@@ -451,6 +453,7 @@ def _cmd_lint(args: argparse.Namespace) -> int:
                     extra_texts=extra_texts,
                     ai_disclosure=ai_disclosure,
                     uses_ai_synthesis=uses_ai,
+                    slides=spec.get("slides") or (),
                 )
             else:
                 has_cards = bool(spec.get("cards"))
@@ -547,6 +550,7 @@ def _run_video_for_platform(
         extra_texts=extra_texts,
         ai_disclosure=ai_disclosure,
         uses_ai_synthesis=uses_ai,
+        slides=spec.get("slides") or (),
     )
     print(
         json.dumps(
@@ -630,10 +634,19 @@ def _cmd_run(args: argparse.Namespace) -> int:
         content = str(ov.get("content") or _resolve_content_from_spec(spec, spec_path)).strip()
         tags = _resolve_tags_from_spec(spec, ov)
         ai_disclosure = resolve_ai_disclosure(spec, ov, args.ai_disclosure)
+        # 允许 platforms.<name>.images 按平台独立覆盖配图（如 9:16 抖音 vs 3:4 小红书）
+        ov_images = ov.get("images")
+        if isinstance(ov_images, list) and ov_images:
+            pub_images = [
+                str(Path(str(p)) if Path(str(p)).is_absolute() else (spec_path.parent / str(p)).resolve())
+                for p in ov_images
+            ]
+        else:
+            pub_images = images
         report = run_lint(
             title,
             content,
-            images,
+            pub_images,
             tags=tags,
             platform_spec=pub.spec,
             extra_texts=extra_texts,
@@ -645,7 +658,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
                 {
                     "stage": "render_and_lint",
                     "platform": pub.spec.name,
-                    "images": images,
+                    "images": pub_images,
                     "layout_validation": layout_report,
                     "lint": report.to_dict(args.strict_lint),
                 },
@@ -664,7 +677,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
             ImagePublishTask(
                 title=title,
                 content=content,
-                images=images,
+                images=pub_images,
                 tags=tags,
                 profile_dir=args.profile_dir,
                 cdp_url=args.cdp_url,
@@ -837,6 +850,49 @@ def _cmd_qa_video(args: argparse.Namespace) -> int:
     print(json.dumps(report, ensure_ascii=False, indent=2))
     if not report["ok"] or (args.strict and not report["clean"]):
         return 1
+    return 0
+
+
+def _cmd_analyze_video(args: argparse.Namespace) -> int:
+    """对参考视频执行机器取证（流规格、切镜点、BPM/强拍、纯 ASCII 首帧、10% 网格与可选 spec 草案）。"""
+    vid = Path(args.video).resolve()
+    out_dir = Path(args.out_dir).resolve() if args.out_dir else (PROJECT_ROOT / "outputs" / f"analyze-{vid.stem}").resolve()
+    report = analyze_reference_video(
+        vid,
+        out_dir,
+        max_seg_sec=float(args.max_seg_sec),
+        scene_threshold=float(args.scene_threshold),
+        sample_fps=float(args.fps),
+        grid_frames=int(args.grid_frames),
+        emit_spec=bool(args.emit_spec),
+        spec_template=str(args.spec_template),
+    )
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _cmd_compare_video(args: argparse.Namespace) -> int:
+    """抽取参考原片与生成成片在相同秒数节点的对比帧（叠 10% 网格），辅助定向返工调优。"""
+    ref_vid = Path(args.ref_video).resolve()
+    gen_vid = Path(args.gen_video).resolve()
+    out_png = Path(args.out).resolve() if args.out else (gen_vid.parent / f"{gen_vid.stem}-compare.png").resolve()
+
+    times: list[float] | None = None
+    raw_times = str(args.times or "").strip()
+    if raw_times:
+        parts = [p.strip() for p in raw_times.replace("，", ",").replace(" ", ",").split(",") if p.strip()]
+        times = [float(p) for p in parts]
+
+    report = generate_comparison_sheet(
+        ref_vid,
+        gen_vid,
+        out_png,
+        timestamps=times,
+        max_frames=int(args.max_frames),
+        tile_width=int(args.tile_width),
+        draw_grid=not bool(args.no_grid),
+    )
+    print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0
 
 
@@ -1036,6 +1092,27 @@ def build_parser() -> argparse.ArgumentParser:
     p_qa.add_argument("--sample-frames", type=int, default=8, help="黑帧与冻结抽样帧数（默认 8）")
     p_qa.add_argument("--strict", action="store_true", help="存在任何 warning 时返回非零退出码")
 
+    # 14) 参考视频机器取证（切镜、BPM/强拍、纯 ASCII 首帧、10% 坐标网格与可选 spec 草案）
+    p_an = sub.add_parser("analyze-video", help="对参考视频执行机器取证拆解（切镜点/BPM/强拍/10%%网格/干净首帧/可选草案spec）")
+    p_an.add_argument("video", help="参考视频 MP4/MOV 文件路径")
+    p_an.add_argument("--out-dir", default="", help="取证产物输出目录（默认 outputs/analyze-<stem>）")
+    p_an.add_argument("--max-seg-sec", type=float, default=10.0, help="单段最长秒数上限（默认 10.0，Gemini Omni 可设 15）")
+    p_an.add_argument("--scene-threshold", type=float, default=0.35, help="硬切镜检测敏感度阈值（默认 0.35）")
+    p_an.add_argument("--fps", type=float, default=2.0, help="Contact Sheet 抽帧帧率（默认 2.0 fps）")
+    p_an.add_argument("--grid-frames", type=int, default=4, help="叠加 10%% 坐标网格的关键帧张数（默认 4）")
+    p_an.add_argument("--emit-spec", action="store_true", help="同时生成可编辑的声明式 draft.spec.json 骨架")
+    p_an.add_argument("--spec-template", choices=("video_clip", "cedar_bloom"), default="video_clip", help="草案分镜模板（默认 video_clip）")
+
+    # 15) 双视频同秒对比图（定向返工定位构图/机位/锚点/动作/光影漂移）
+    p_cmp = sub.add_parser("compare-video", help="抽取参考原片与生成成片同秒对比帧并叠 10%% 坐标网格，辅助定向返工")
+    p_cmp.add_argument("ref_video", help="参考原片路径")
+    p_cmp.add_argument("gen_video", help="生成成片路径")
+    p_cmp.add_argument("--out", default="", help="输出对比大图 PNG 路径")
+    p_cmp.add_argument("--times", default="", help="可选：逗号分隔的指定秒数节点（如 0.1,2.0,4.0,5.8）")
+    p_cmp.add_argument("--max-frames", type=int, default=6, help="自动均匀采样帧数（默认 6）")
+    p_cmp.add_argument("--tile-width", type=int, default=360, help="单帧缩略宽度像素（默认 360）")
+    p_cmp.add_argument("--no-grid", action="store_true", help="关闭 10%% 百分比坐标网格叠加")
+
     return parser
 
 
@@ -1135,6 +1212,10 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_quote_card(args)
     if args.cmd == "qa-video":
         return _cmd_qa_video(args)
+    if args.cmd == "analyze-video":
+        return _cmd_analyze_video(args)
+    if args.cmd == "compare-video":
+        return _cmd_compare_video(args)
     return 1
 
 

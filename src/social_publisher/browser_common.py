@@ -217,22 +217,36 @@ def human_fill_input(page: Any, locator: Any, text: str) -> None:
 
 
 def insert_multiline_text(page: Any, editor: Any, content: str) -> None:
-    """向富文本编辑器温和注入多行正文（保留换行与 Emoji）。"""
-    editor.scroll_into_view_if_needed()
-    editor.click()
-    human_pause(page, 140, 260)
-    page.keyboard.press("Control+A")
-    page.keyboard.press("Backspace")
-    human_pause(page, 180, 320)
+    """向富文本编辑器温和注入多行正文（保留换行与 Emoji），并校验防前端刷新吞字。"""
+    normalized = content.replace("\r\n", "\n")
+    expected_non_ws = len("".join(normalized.split()))
 
-    lines = content.replace("\r\n", "\n").split("\n")
-    for idx, line in enumerate(lines):
-        if line:
-            _insert_text_in_chunks(page, line, min_chunk=14, max_chunk=28)
-        if idx < len(lines) - 1:
-            page.keyboard.press("Enter")
-            human_pause(page, 55, 130)
-    human_pause(page, 550, 950)
+    for attempt in range(3):
+        editor.scroll_into_view_if_needed()
+        editor.click()
+        human_pause(page, 180, 320)
+        page.keyboard.press("Control+A")
+        page.keyboard.press("Backspace")
+        human_pause(page, 200, 340)
+
+        lines = normalized.split("\n")
+        for idx, line in enumerate(lines):
+            if line:
+                _insert_text_in_chunks(page, line, min_chunk=14, max_chunk=28)
+            if idx < len(lines) - 1:
+                page.keyboard.press("Enter")
+                human_pause(page, 55, 130)
+        human_pause(page, 600, 950)
+
+        try:
+            actual_text = editor.inner_text() or ""
+            actual_non_ws = len("".join(actual_text.split()))
+            if expected_non_ws == 0 or actual_non_ws >= int(expected_non_ws * 0.9):
+                return
+        except Exception:
+            return
+        if attempt < 2:
+            human_pause(page, 1200, 1800)
 
 
 def human_click_point(page: Any, cx: float, cy: float, *, jitter_px: float = 2.5) -> tuple[float, float]:

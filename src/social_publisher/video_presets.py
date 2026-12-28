@@ -122,9 +122,81 @@ VIDEO_STYLE_PRESETS: tuple[VideoStylePreset, ...] = (
         environment="Layered craft-paper diorama stage lit by soft overhead tabletop studio light with visible matte paper fibers.",
         negative="no glossy digital 3D metal, no smooth CGI motion blur, no photorealistic human actors, no text watermarks.",
     ),
+    VideoStylePreset(
+        name="realistic_micro_portrait",
+        label="写实微生理档（10s 内近景特写 / 自拍 / 微表情）",
+        opener=(
+            "Photorealistic single-take continuous live-action video shot on natural handheld or tripod 24mm–35mm lens, "
+            "real-time 1x speed, all left/right directions described strictly from viewer's perspective."
+        ),
+        character_dna=(
+            "Preserve consistent bone structure, natural skin pores, subtle under-eye shadow, and fixed wardrobe anchor details "
+            "throughout the shot; animate natural human motion order (eyes move first, eyelids follow slightly behind, head turns next, "
+            "hair and fabric settle last with slight physical lag) with irregular natural blink intervals."
+        ),
+        environment=(
+            "Authentic practical lighting with clear key-light direction and color temperature, preserved shadow detail, "
+            "subtle low-light sensor grain, and mild motion blur on fast gestures without artificial HDR sharpening."
+        ),
+        negative=(
+            "no face drift, no plastic airbrushed wax skin, no extra fingers, no disappearing wardrobe anchors, "
+            "no unrequested jump cuts, no digital zoom, no slow motion, no text, no subtitles, no watermarks, no logos, no borders."
+        ),
+    ),
+    VideoStylePreset(
+        name="realistic_action_beat",
+        label="写实强动词档（全身动作 / 变装卡点 / 产品展示 / 多段接续）",
+        opener=(
+            "Photorealistic high-energy live-action video at strict real-time 1x speed (no accidental slow motion), "
+            "prioritizing clear physical body trajectory, beat-accurate transitions, and full subject framing from viewer's perspective."
+        ),
+        character_dna=(
+            "Strictly lock the same subject identity, hairstyle, garment silhouette, fabric texture, and 2–3 fixed wardrobe anchors "
+            "across all segments; keep head-to-toe framing intact without accidental cropping during dynamic movement."
+        ),
+        environment=(
+            "Clean clutter-free real-world backdrop without large corner mirrors that cause unsynchronized reflections, "
+            "consistent directional practical light, authentic smartphone/cinema sensor grain, and crisp motion blur on fast turns."
+        ),
+        negative=(
+            "no face swapping, no extra limbs or fingers, no floating or morphing small handbags/props, no mirror clone artifacts, "
+            "no foot sliding, no head/feet cropping, no plastic over-smoothing, no slow motion, no text, no subtitles, no watermarks, no logos."
+        ),
+    ),
 )
 
 VIDEO_STYLE_PRESET_MAP: dict[str, VideoStylePreset] = {p.name: p for p in VIDEO_STYLE_PRESETS}
+
+# 角色三视图设定卡防污染约束（使用 characterSheet 多图参考时自动注入）
+CHARACTER_SHEET_ANTI_GRID_CONSTRAINT = (
+    "Use the character reference sheet strictly for identity, hairstyle, outfit construction, and color palette consistency; "
+    "render one seamless single live scene ONLY—never reproduce turnaround grid lines, split panels, floating invisible mannequins, "
+    "color swatch bars, or text annotations from the sheet."
+)
+
+# 抽象空洞词 -> 物理/摄影可执行指令翻译对照表（供 linter 质检与 Agent 改写）
+VAGUE_VIDEO_PROMPT_RULES: tuple[tuple[tuple[str, ...], str], ...] = (
+    (
+        ("高级感", "电影级画质", "电影质感", "cinematic quality", "high-end look"),
+        "建议替换为具体摄影参数：如「35mm 景深衰减、单侧柔窗光、中性略冷白平衡、暗部保留细节与轻微高感颗粒」",
+    ),
+    (
+        ("氛围感十足", "氛围感拉满", "唯美动人", "唯美画面", "stunning atmosphere"),
+        "建议替换为具体光色与物理细节：如「黄昏蓝灰窗光叠加 3200K 暖黄灯、微风带起颊边碎发、背景浅散景光斑」",
+    ),
+    (
+        ("绝美", "精致五官", "网红脸", "盛世美颜", "gorgeous face"),
+        "建议替换为具体骨相/特征锚点：如「柔和鹅蛋脸、自然卧蚕、直窄鼻梁、保留自然毛孔与固定穿搭小锚点」",
+    ),
+    (
+        ("动作流畅", "张力很强", "丝滑动作", "smooth motion"),
+        "建议替换为具体动词与倍速：如「实时 1 倍速无慢放、跨步重心落地、干脆顿点接转身甩发、快动作带轻动态拖影」",
+    ),
+    (
+        ("超写实8k", "超写实 8k", "8k画质", "8k超清", "真实感强", "ultra realistic 8k", "4k 60fps"),
+        "勿盲堆超出视频模型原生上限的画质词，建议改为「自然直出质感、可见皮肤/材质微纹理、轻高感颗粒、禁 HDR 过度锐化」",
+    ),
+)
 
 
 def list_video_style_presets() -> list[dict[str, str]]:
@@ -132,21 +204,44 @@ def list_video_style_presets() -> list[dict[str, str]]:
     return [{"name": p.name, "label": p.label} for p in VIDEO_STYLE_PRESETS]
 
 
+def detect_vague_video_prompt_terms(prompt: str) -> list[dict[str, str]]:
+    """检出视频提示词中模型难以执行的抽象夸奖词，并返回物理摄影替换建议。"""
+    text = str(prompt or "").strip()
+    if not text:
+        return []
+    lowered = text.lower()
+    hits: list[dict[str, str]] = []
+    for keywords, suggestion in VAGUE_VIDEO_PROMPT_RULES:
+        matched = [kw for kw in keywords if kw.lower() in lowered]
+        if matched:
+            hits.append({"matched": ", ".join(matched), "suggestion": suggestion})
+    return hits
+
+
 def resolve_video_prompt(
     prompt: str,
     *,
     style_preset: str = "",
     character_lock: str = "",
+    camera_lock: str = "",
+    sound_layer: str = "",
+    has_character_sheet: bool = False,
+    negative_extra: str = "",
 ) -> str:
-    """将用户镜头描述与风格预设的 Character DNA 冻结锚点、环境规范及负向约束拼装为完整提示词。"""
+    """将镜头描述与风格预设、角色锁、机位坐标锁、声音层、设定卡防网格约束拼装为完整提示词。"""
     base_prompt = prompt.strip()
     preset_key = style_preset.strip().lower()
     custom_lock = character_lock.strip()
+    cam_lock = camera_lock.strip()
+    snd_layer = sound_layer.strip()
+    extra_neg = negative_extra.strip()
 
-    if not preset_key and not custom_lock:
+    if not any((preset_key, custom_lock, cam_lock, snd_layer, has_character_sheet, extra_neg)):
         return base_prompt
 
     parts: list[str] = []
+    negative_parts: list[str] = []
+
     if preset_key:
         preset = VIDEO_STYLE_PRESET_MAP.get(preset_key)
         if preset is None:
@@ -156,10 +251,22 @@ def resolve_video_prompt(
         parts.append(preset.opener)
         parts.append(f"Character lock: {custom_lock or preset.character_dna}")
         parts.append(f"Setting style: {preset.environment}")
-        if base_prompt:
-            parts.append(f"Scene & action: {base_prompt}")
-        parts.append(f"Negative constraints: {preset.negative}")
-        return "\n".join(parts)
+        negative_parts.append(preset.negative)
+    elif custom_lock:
+        parts.append(f"Character lock: {custom_lock}")
 
-    # 仅配置自定义 characterLock 时前置角色锁定句
-    return f"Character lock: {custom_lock}\nScene & action: {base_prompt}" if base_prompt else f"Character lock: {custom_lock}"
+    if has_character_sheet:
+        parts.append(f"Character sheet rule: {CHARACTER_SHEET_ANTI_GRID_CONSTRAINT}")
+    if cam_lock:
+        parts.append(f"Camera & framing lock: {cam_lock}")
+    if base_prompt:
+        parts.append(f"Scene & action: {base_prompt}")
+    if snd_layer:
+        parts.append(f"Audio & rhythm layer: {snd_layer}")
+
+    if extra_neg:
+        negative_parts.append(extra_neg)
+    if negative_parts:
+        parts.append(f"Negative constraints: {'; '.join(negative_parts)}")
+
+    return "\n".join(parts)

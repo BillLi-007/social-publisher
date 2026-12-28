@@ -492,12 +492,15 @@ AI 只需检索核验事实并产出 1 份 `spec.json`，交给 `social-pub run 
   - `full`（默认）：全幅沉浸竖屏播放，支持无缝叠加漫画 `effects`、拟声词 `sfx`、对白气泡 `bubbles` 与中文口播字幕。
   - `letterbox`：16:9 电影宽银幕信箱模式（横屏 AI 动漫片段零裁切上竖屏，上下黑边放番剧标题、金句与字幕）。
   - `split`：上视频视窗 + 下标题/金句/要点逐条弹入解说卡。
-- **剪辑级参数**：`clipStartSec` / `clipEndSec`（精准裁切）、`playbackRate`（0.25~4.0 变速）、`loop`（默认 `true`，短片段自动无缝循环对齐较长口播）、`clipAudio`（`mute` / `keep` / `duck`）与 `clipVolume`；单镜还支持 `clips: [{ video, startSec, endSec, playbackRate }]` 首尾串联多个短镜头。
-- **可选自动生成后端（`videoGen`）**：未手填本地 `video` 时，可声明 `videoGen`（带本地哈希缓存防重复计费）：
-  - `provider: "gemini"`：调用官方 `google-genai` SDK（默认最新 **`gemini-omni-1.2-flash`** Interactions API，支持 3~15 秒、`360p`/`720p`/`1080p`/`4k`、`9:16`/`16:9` 与首帧参考图；若填 `veo-3.1-generate-001` 等 `veo-*` 模型自动切至 `models.generate_videos`；读取 `GEMINI_API_KEY`）
-  - `provider: "openai_compat"`：调用自定义 HTTP JSON 网关（配置 `baseUrl` 与 `apiKeyEnv`）
-  - `provider: "command"`：调用任意本地脚本/ComfyUI 命令模板（支持 `{prompt}` `{image}` `{output}` `{duration}` `{aspect_ratio}` 占位符）
-  - `stylePreset`（可选）：内置 8 套 Character DNA 角色防漂移预设（`stickman_bw_dark` / `stickman_bw_light` / `modern_beanie_tech` / `modern_beanie_story` / `cozy_story` / `historical_cartoon` / `rubber_hose` / `paper_stop_motion`），自动注入开场画风锁、角色一致锚点与负向约束；亦可通过 `characterLock` 覆盖自定义角色 DNA。
+- **剪辑级参数**：`clipStartSec` / `clipEndSec`（精准裁切）、`playbackRate`（0.25~4.0 变速）、`loop`（默认 `true`，短片段自动无缝循环对齐较长口播）、`clipAudio`（`mute` / `keep` / `duck`）与 `clipVolume`；单镜还支持 `clips: [{ video, videoGen, chainFromPrevTail, startSec, endSec, playbackRate }]` 首尾串联多个短镜头（支持逐段独立 AI 生成，开启 `chainFromPrevTail: true` 自动抽上一段清晰尾帧作下一段首帧，并默认逐字继承顶层 `characterLock` / `characterSheet` / `stylePreset`）。
+- **可选自动生成后端（`videoGen`）**：未手填本地 `video` 时，可声明 `videoGen`（带本地哈希缓存防重复计费，参考图自动支持远程 HTTP(S) URL 缓存与非 ASCII/中文路径纯 ASCII 中转以防上游 HTTP 400）：
+  - `provider: "gemini"`：调用官方 `google-genai` SDK（默认最新 **`gemini-omni-1.2-flash`** Interactions API，支持 3~15 秒、`360p`/`720p`/`1080p`/`4k`、`9:16`/`16:9` 以及首帧 `image` + 角色三视图设定卡 `characterSheet` + `referenceImages` 多图参考；若填 `veo-3.1-generate-001` 等 `veo-*` 模型自动切至 `models.generate_videos`；读取 `GEMINI_API_KEY`）
+  - `provider: "openai_compat"`：调用自定义 HTTP JSON 网关（配置 `baseUrl` 与 `apiKeyEnv`，多参考图同步透传 `reference_images_base64`）
+  - `provider: "command"`：调用任意本地脚本/ComfyUI 命令模板（支持 `{prompt}` `{image}` `{character_sheet}` `{output}` `{duration}` `{aspect_ratio}` 占位符）
+  - `stylePreset`（可选）：内置 10 套 Character DNA 与写实控镜预设（含 8 套动画/火柴人风 + **`realistic_micro_portrait` 写实微生理档** + **`realistic_action_beat` 写实强动词档**），并支持 `characterLock`（跨段逐字角色锁）、`characterSheet`（三视图角色设定卡，自动注入防网格/防拆解约束）、`cameraLock`（机位与 10% 网格坐标锁）、`soundLayer`（显式声音层与 BPM）及 `negativeExtra`。
+- **上游参考取证与定向返工工具**：
+  - `social-pub analyze-video <ref.mp4> --emit-spec`：机器精测画幅/帧率/精确秒数、硬切镜点、16k WAV 音轨与估算 BPM/强拍峰值，输出纯 ASCII 干净首帧（避黑屏 + ±0.08s 避眨眼备选帧）、2fps Contact Sheet、10% 百分比刻度网格总览图与草案 `draft.spec.json`；
+  - `social-pub compare-video <ref.mp4> <gen.mp4>`：抽取双片同秒上下对齐对比帧（叠 10% 网格），用于定位漂移维度后定向微调 1–2 段提示词。
 
 ```json
 {

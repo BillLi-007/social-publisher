@@ -31,6 +31,7 @@ from social_publisher.compliance import (
     scan_compliance_blocks,
 )
 from social_publisher.topics import compose_content_with_tags, resolve_effective_tags, split_body_and_tags
+from social_publisher.video_presets import detect_vague_video_prompt_terms
 
 if TYPE_CHECKING:
     from social_publisher.platforms.base import PlatformSpec
@@ -339,6 +340,66 @@ def run_lint(
     )
 
 
+def lint_video_gen_configs(slides: Sequence[dict[str, Any]]) -> list[str]:
+    """扫描所有分镜与子片段的 videoGen 提示词与分段参数，提示空洞形容词、超长单段与跨段漂移风险。"""
+    warnings: list[str] = []
+    for s_idx, slide in enumerate(slides, start=1):
+        if not isinstance(slide, dict):
+            continue
+        top_lock = str(slide.get("characterLock") or "").strip()
+        top_sheet = str(slide.get("characterSheet") or "").strip()
+
+        def _check_one(vg: dict[str, Any], label: str) -> None:
+            prompt = str(vg.get("prompt") or "").strip()
+            for hit in detect_vague_video_prompt_terms(prompt):
+                warnings.append(
+                    f"[video_prompt_vague_terms] {label} videoGen.prompt 含抽象空词（{hit['matched']}）：{hit['suggestion']}"
+                )
+            dur = vg.get("durationSec")
+            if dur is not None:
+                try:
+                    dur_val = float(dur)
+                    provider = str(vg.get("provider") or "").strip().lower()
+                    model = str(vg.get("model") or "").strip().lower()
+                    soft_cap = 15.0 if (provider == "gemini" and not model.startswith("veo")) else 10.0
+                    if dur_val > soft_cap:
+                        warnings.append(
+                            f"[video_gen_duration_risk] {label} videoGen.durationSec={dur_val:g}s 超过常见单段上限（{soft_cap:g}s），建议按切镜点拆分为多段 clips[] 并开启 chainFromPrevTail"
+                        )
+                except (TypeError, ValueError):
+                    pass
+
+        top_vg = slide.get("videoGen")
+        if isinstance(top_vg, dict) and not slide.get("clips"):
+            _check_one(top_vg, f"第 {s_idx} 镜")
+
+        sub_clips = slide.get("clips")
+        if isinstance(sub_clips, list):
+            gen_sub_count = 0
+            has_any_lock = bool(
+                top_lock
+                or top_sheet
+                or (isinstance(top_vg, dict) and (top_vg.get("characterLock") or top_vg.get("characterSheet")))
+            )
+            has_chain = False
+            for c_idx, sub in enumerate(sub_clips, start=1):
+                if not isinstance(sub, dict):
+                    continue
+                if sub.get("chainFromPrevTail"):
+                    has_chain = True
+                sub_vg = sub.get("videoGen")
+                if isinstance(sub_vg, dict):
+                    gen_sub_count += 1
+                    if sub_vg.get("characterLock") or sub_vg.get("characterSheet"):
+                        has_any_lock = True
+                    _check_one(sub_vg, f"第 {s_idx} 镜第 {c_idx} 段")
+            if gen_sub_count >= 2 and not has_any_lock and not has_chain:
+                warnings.append(
+                    f"[video_gen_consistency_tip] 第 {s_idx} 镜包含 {gen_sub_count} 段连续 AI 生成子片段，建议在顶层配置 characterLock/characterSheet 或开启 chainFromPrevTail: true 防止跨段角色漂移"
+                )
+    return warnings
+
+
 def run_video_lint(
     title: str,
     content: str,
@@ -352,8 +413,9 @@ def run_video_lint(
     ai_disclosure: str = "",
     uses_ai_synthesis: bool = False,
     check_rate_limit: bool = True,
+    slides: Sequence[dict[str, Any]] = (),
 ) -> LintReport:
-    """执行多平台视频笔记（MP4/MOV）全量合规预检（含分镜字幕/口播扫描与视频流规格校验）。"""
+    """执行多平台视频笔记（MP4/MOV）全量合规预检（含分镜字幕/口播扫描、videoGen 提示词质检与视频流规格校验）。"""
     max_vid_bytes = platform_spec.max_video_bytes if platform_spec else DEFAULT_MAX_VIDEO_BYTES
     max_vid_dur = platform_spec.max_video_duration_sec if platform_spec else WARN_VIDEO_DURATION_SEC
     max_img_bytes = platform_spec.max_image_bytes if platform_spec else DEFAULT_MAX_IMAGE_BYTES
@@ -371,6 +433,8 @@ def run_video_lint(
     p_name = common["platform"]
     errors: list[str] = common["errors"]
     warnings: list[str] = common["warnings"]
+    if slides:
+        warnings.extend(lint_video_gen_configs(slides))
 
     if not video_path:
         errors.append("视频文件路径不能为空")

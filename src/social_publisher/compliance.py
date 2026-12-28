@@ -78,6 +78,18 @@ _IGNORED_SPEC_KEYS: frozenset[str] = frozenset(
         "resolution",
         "output",
         "ai_disclosure",
+        "videoGen",
+        "characterLock",
+        "characterSheet",
+        "referenceImages",
+        "cameraLock",
+        "soundLayer",
+        "negativeExtra",
+        "baseUrl",
+        "apiKeyEnv",
+        "command",
+        "aspectRatio",
+        "_analysis_meta",
     }
 )
 
@@ -283,6 +295,8 @@ def resolve_ai_disclosure(
 def spec_uses_ai_synthesis(spec: dict[str, Any]) -> bool:
     """推断该 Spec 是否明显使用了 AI 语音合成或 AI 视频生成能力，用于提醒勾选官方 AI 声明。"""
     audio = spec.get("audio")
+    if not isinstance(audio, dict) and isinstance(spec.get("video"), dict):
+        audio = spec["video"].get("audio")
     if isinstance(audio, dict):
         mode = str(audio.get("mode") or "").strip().lower()
         if mode in ("voiceover", "full"):
@@ -294,6 +308,11 @@ def spec_uses_ai_synthesis(spec: dict[str, Any]) -> bool:
             if not isinstance(slide, dict):
                 continue
             if slide.get("videoGen"):
+                return True
+            sub_clips = slide.get("clips")
+            if isinstance(sub_clips, list) and any(
+                isinstance(c, dict) and c.get("videoGen") for c in sub_clips
+            ):
                 return True
             if slide.get("narration") or slide.get("beats"):
                 return True

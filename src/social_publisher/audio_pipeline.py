@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from .sfx_library import resolve_slide_sfx_tracks
-from .video_gen import ensure_generated_clip, probe_video_meta
+from .video_gen import ensure_generated_clip, extract_tail_frame, probe_video_meta
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 VIDEO_STUDIO_DIR = PROJECT_ROOT / "video-studio"
@@ -671,6 +671,8 @@ def _resolve_slide_media(
         _ImageFieldMapping("bgImage", "bgImageSrc", "bgImageUrl", "bg", "背景层"),
         _ImageFieldMapping("charImage", "charImageSrc", "charImageUrl", "char", "人物层"),
         _ImageFieldMapping("fgImage", "fgImageSrc", "fgImageUrl", "fg", "前景层"),
+        _ImageFieldMapping("accentMask1", "accentMask1Src", "accentMask1Url", "mask1", "局部显色主层"),
+        _ImageFieldMapping("accentMask2", "accentMask2Src", "accentMask2Url", "mask2", "局部显色次层"),
     )
     panel_mapping = _ImageFieldMapping("image", "imageSrc", "imageUrl", "panel", "分格插画")
     staged: list[str] = []
@@ -738,10 +740,14 @@ def _resolve_slide_media(
                     if saved:
                         staged.append(saved)
 
-        # 2.8 解析路线 A（video_clip）视频片段：支持按需调用 videoGen 自动生成 + 暂存单段或多段串联 MP4
+        # 2.8 解析路线 A（video_clip）视频片段：支持单段及 clips[] 子片段级 videoGen + 尾帧自动接续
         video_gen_cfg = slide.get("videoGen")
-        if isinstance(video_gen_cfg, dict) and not slide.get("video"):
-            gen_path = ensure_generated_clip(video_gen_cfg, spec_dir, f"slide-{idx + 1:02d}")
+        if isinstance(video_gen_cfg, dict) and not slide.get("video") and not slide.get("clips"):
+            merged_top_cfg = dict(video_gen_cfg)
+            for shared_key in ("characterLock", "characterSheet", "stylePreset"):
+                if not merged_top_cfg.get(shared_key) and slide.get(shared_key):
+                    merged_top_cfg[shared_key] = slide[shared_key]
+            gen_path = ensure_generated_clip(merged_top_cfg, spec_dir, f"slide-{idx + 1:02d}")
             slide["video"] = str(gen_path)
 
         saved_vid = _stage_video_ref(slide, ctx, f"slide-{idx + 1:02d}-clip", f"{page_label}主视频")
@@ -750,9 +756,57 @@ def _resolve_slide_media(
 
         sub_clips = slide.get("clips")
         if isinstance(sub_clips, list):
+            # 收集顶层可跨段继承的一致性字段（确保同一角色锁在多段间逐字复用）
+            inherited_defaults: dict[str, Any] = {}
+            if isinstance(video_gen_cfg, dict):
+                for k in (
+                    "provider",
+                    "model",
+                    "aspectRatio",
+                    "resolution",
+                    "stylePreset",
+                    "characterLock",
+                    "characterSheet",
+                    "baseUrl",
+                    "apiKeyEnv",
+                    "command",
+                ):
+                    if video_gen_cfg.get(k):
+                        inherited_defaults[k] = video_gen_cfg[k]
+            for k in ("stylePreset", "characterLock", "characterSheet"):
+                if slide.get(k) and not inherited_defaults.get(k):
+                    inherited_defaults[k] = slide[k]
+
+            prev_clip_local_path: Path | None = None
             for c_idx, sub in enumerate(sub_clips):
                 if not isinstance(sub, dict):
                     continue
+                sub_gen = sub.get("videoGen")
+                if isinstance(sub_gen, dict) and not sub.get("video"):
+                    merged_sub_cfg = {**inherited_defaults, **sub_gen}
+                    # 开启 chainFromPrevTail 时，自动抽取上一段清晰末帧作为当前段首帧（纯 ASCII 名）
+                    if bool(sub.get("chainFromPrevTail") or merged_sub_cfg.get("chainFromPrevTail")):
+                        if not merged_sub_cfg.get("image") and prev_clip_local_path and prev_clip_local_path.is_file():
+                            tail_png = (
+                                spec_dir
+                                / "assets"
+                                / "generated_clips"
+                                / f"tail_s{idx + 1:02d}_c{c_idx:02d}.png"
+                            ).resolve()
+                            extract_tail_frame(
+                                prev_clip_local_path,
+                                tail_png,
+                                find_bundled_binary("ffprobe"),
+                                find_bundled_binary("ffmpeg"),
+                            )
+                            merged_sub_cfg["image"] = str(tail_png)
+                    gen_sub_path = ensure_generated_clip(
+                        merged_sub_cfg,
+                        spec_dir,
+                        f"slide-{idx + 1:02d}-clip-{c_idx + 1:02d}",
+                    )
+                    sub["video"] = str(gen_sub_path)
+
                 saved_sub = _stage_video_ref(
                     sub,
                     ctx,
@@ -761,10 +815,14 @@ def _resolve_slide_media(
                 )
                 if saved_sub:
                     staged.append(saved_sub)
+                    if not saved_sub.lower().startswith(("http://", "https://")):
+                        prev_clip_local_path = Path(saved_sub)
 
         # 3. 强约束校验：避免渲染空白分镜
         if kind == "illustration" and not slide.get("imageSrc") and not slide.get("imageUrl"):
             raise ValueError(f"{page_label}为 illustration 插画分镜，但未配置 image 路径")
+        if kind == "cedar_bloom" and not slide.get("imageSrc") and not slide.get("imageUrl"):
+            raise ValueError(f"{page_label}为 cedar_bloom 局部显色分镜，但未配置 image 路径")
         if kind == "video_clip":
             has_single = bool(slide.get("videoSrc") or slide.get("videoUrl"))
             has_multi = isinstance(sub_clips, list) and any(
@@ -938,10 +996,11 @@ def prepare_audio_props(
             slides[idx]["durationSec"] = round(max(min_slide_sec, lead_in_sec + dur + pad_sec), 2)
             voice_clips.append(str(clip_path))
     else:
-        # silent / bgm 模式下确保移除可能残留的音频与包络字段；若配置了无旁白字幕则生成按时长均分的时间轴
+        # silent / bgm 模式下确保移除可能残留的音频字段；若分镜显式携带了预计算的低频律动包络（cedar_bloom）则保留！
         for slide in slides:
             slide.pop("audioSrc", None)
-            slide.pop("audioEnvelope", None)
+            if str(slide.get("kind") or "").strip().lower() != "cedar_bloom":
+                slide.pop("audioEnvelope", None)
             if slide.get("narration") and bool(audio_cfg.get("showCaptions", False)):
                 slide["captionCues"] = _build_caption_cues(
                     str(slide.get("narration") or ""),

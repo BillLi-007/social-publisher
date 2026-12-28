@@ -37,7 +37,8 @@ export type SlideKind =
   | "comic_panels"
   | "puppet_stage"
   | "video_clip"
-  | "stickman_sketch";
+  | "stickman_sketch"
+  | "cedar_bloom";
 
 /** 词级动态字幕风格 */
 export type CaptionStyleName = "karaoke" | "word_flash" | "handwritten" | "classic";
@@ -547,6 +548,39 @@ export interface VideoSlide {
   sketchSteps?: StickmanSketchStep[];
   /** 火柴人旁边的手绘旁白气泡或金句卡片 */
   callout?: string;
+
+  // --- 方案 C：Cedar Shed 局部显色卡点分镜字段（cedar_bloom） ---
+  /** 第 1 拍局部显色透明 PNG 层（像素级语义抠出，如樱花/红枫/鱼灯/金穹） */
+  accentMask1?: string;
+  accentMask1Src?: string;
+  accentMask1Url?: string;
+  /** 第 2 拍次级局部显色透明 PNG 层（倒影/暖光/天际霞色） */
+  accentMask2?: string;
+  accentMask2Src?: string;
+  accentMask2Url?: string;
+  /** 第 1 拍局部显色触发时刻（秒，默认 0.34） */
+  beat1Sec?: number;
+  /** 第 2 拍次级显色触发时刻（秒，默认 0.76） */
+  beat2Sec?: number;
+  /** 第 3 拍全彩弧光漫延触发时刻（秒，默认 1.20） */
+  fullBloomAtSec?: number;
+  /** 全彩弧光扩张时长（秒，默认 0.62） */
+  bloomDurationSec?: number;
+  /** 弧光漫延焦点坐标（百分比 0~100） */
+  focalX?: number;
+  focalY?: number;
+  /** 显色流光与分隔细线主色调 */
+  bloomColor?: string;
+  /** 中上部极简双语排版：英文全大写副标题 */
+  englishTitle?: string;
+  /** 双语文字明暗极性（默认 light） */
+  textPolarity?: "light" | "dark";
+  /** 是否绘制「城市弧度」极细光弧线（默认 true） */
+  showArcAccent?: boolean;
+  /** 是否作为结尾大字定格尾幕（默认 false） */
+  isOutro?: boolean;
+  /** 背景图裁切焦点（如 "50% 42%"） */
+  objectPosition?: string;
 
   // --- 动效、口播、词级字幕、SFX 音效与时长控制 ---
   transition?: SceneTransition;

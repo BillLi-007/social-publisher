@@ -10,6 +10,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
+import { CedarBloomScene } from "./CedarBloomScene";
 import { computeShakeTransform } from "./ComicEffects";
 import { ComicPanelsScene, ComicStageScene } from "./ComicScene";
 import { DynamicCaption } from "./DynamicCaption";
@@ -249,6 +250,23 @@ const SlideScene: React.FC<{
     transform: sceneTransform,
     clipPath: sceneClipPath,
   };
+
+  // 分支 -1：Cedar Shed 局部显色电影感卡点分镜（透明背景配合 DeckVideo 叠化变速转场，实现无缝丝滑衔接）
+  if (kind === "cedar_bloom") {
+    return (
+      <AbsoluteFill style={{ backgroundColor: "transparent", fontFamily: FONT_FAMILY }}>
+        {audioLayerNode}
+        <CedarBloomScene
+          slide={slide}
+          accent={accent}
+          durationFrames={durationFrames}
+          overlapFrames={8}
+          index={index}
+          total={total}
+        />
+      </AbsoluteFill>
+    );
+  }
 
   // 分支 0：方案 3（2.5D 分层动态漫）、路线 B（2D 角色对口型）、路线 A（AI 视频片段）与方案 B（火柴人白板一笔画）
   if (
@@ -653,13 +671,16 @@ export const DeckVideo: React.FC<DeckVideoProps> = ({
   const showCaptions = Boolean(audioResolved?.showCaptions);
   const captionStyle: CaptionStyleName = audioResolved?.captionStyle || "karaoke";
 
-  // 动态计算每一帧的 BGM 音量：0.6s 开头淡入 + 口播期自动闪避 + 1.2s 结尾淡出
+  const isCedarDeck = safeSlides.length > 0 && safeSlides[0].kind === "cedar_bloom";
+  // 动态计算每一帧的 BGM 音量：常规 0.6s 淡入（cedar_bloom 卡点大片改为 0.08s 极速淡入避免首拍发闷）+ 口播闪避 + 结尾淡出
   const calcBgmVolume = (f: number): number => {
-    const fadeIn = interpolate(f, [0, Math.round(fps * 0.6)], [0, 1], {
+    const fadeInFrames = Math.max(1, Math.round(fps * (isCedarDeck ? 0.08 : 0.6)));
+    const fadeOutFrames = Math.max(1, Math.round(fps * (isCedarDeck ? 0.75 : 1.2)));
+    const fadeIn = interpolate(f, [0, fadeInFrames], [0, 1], {
       extrapolateLeft: "clamp",
       extrapolateRight: "clamp",
     });
-    const fadeOut = interpolate(f, [Math.max(0, durationInFrames - Math.round(fps * 1.2)), durationInFrames], [1, 0], {
+    const fadeOut = interpolate(f, [Math.max(0, durationInFrames - fadeOutFrames), durationInFrames], [1, 0], {
       extrapolateLeft: "clamp",
       extrapolateRight: "clamp",
     });
@@ -668,30 +689,39 @@ export const DeckVideo: React.FC<DeckVideoProps> = ({
     return targetVol * fadeIn * fadeOut;
   };
 
-  const rootBg: React.CSSProperties = {
-    backgroundColor: theme.bgColor,
-    backgroundImage: theme.bgImage,
-    backgroundSize: "100% 100%, 100% 100%, 40px 40px, 40px 40px",
-  };
+  const rootBg: React.CSSProperties = isCedarDeck
+    ? { backgroundColor: "#05070B" }
+    : {
+        backgroundColor: theme.bgColor,
+        backgroundImage: theme.bgImage,
+        backgroundSize: "100% 100%, 100% 100%, 40px 40px, 40px 40px",
+      };
+
+  const cedarOverlapFrames = 8;
 
   return (
     <AbsoluteFill style={rootBg}>
       {bgmSrc && <Audio src={staticFile(bgmSrc)} loop volume={calcBgmVolume} />}
-      {timeline.map((seg, idx) => (
-        <Sequence key={idx} from={seg.from} durationInFrames={seg.dur}>
-          <SlideScene
-            slide={seg.slide}
-            index={idx}
-            total={timeline.length}
-            brand={brand}
-            theme={theme}
-            durationFrames={seg.dur}
-            showCaptions={showCaptions}
-            captionStyle={captionStyle}
-            voiceVolume={voiceVol}
-          />
-        </Sequence>
-      ))}
+      {timeline.map((seg, idx) => {
+        // cedar_bloom 启用 8 帧底部延展叠化，与下一幕变速入场无缝融合且不改变任何小节精确起止帧
+        const extraTail =
+          seg.slide.kind === "cedar_bloom" && idx < timeline.length - 1 ? cedarOverlapFrames : 0;
+        return (
+          <Sequence key={idx} from={seg.from} durationInFrames={seg.dur + extraTail}>
+            <SlideScene
+              slide={seg.slide}
+              index={idx}
+              total={timeline.length}
+              brand={brand}
+              theme={theme}
+              durationFrames={seg.dur}
+              showCaptions={showCaptions}
+              captionStyle={captionStyle}
+              voiceVolume={voiceVol}
+            />
+          </Sequence>
+        );
+      })}
     </AbsoluteFill>
   );
 };

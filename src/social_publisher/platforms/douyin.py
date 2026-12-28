@@ -263,34 +263,107 @@ def _fill_douyin_description(page: Any, title: str, content: str, tags: tuple[st
     return applied
 
 
+def _close_douyin_cover_modal(page: Any) -> None:
+    """确保抖音封面编辑弹窗完全关闭，避免遮挡后续标题/简介输入。"""
+    modal = page.locator(".dy-creator-content-modal-wrap, .dy-creator-content-portal")
+    try:
+        if modal.count() == 0 or not modal.first.is_visible():
+            return
+    except Exception:
+        return
+
+    for sel in (
+        ".dy-creator-content-portal .semi-modal-close",
+        ".dy-creator-content-portal button[aria-label='close']",
+        ".dy-creator-content-portal button[aria-label='Close']",
+        ".dy-creator-content-modal-wrap [class*='close']",
+    ):
+        try:
+            btn = page.locator(sel)
+            if btn.count() > 0 and btn.first.is_visible():
+                btn.first.click(timeout=2000)
+                page.wait_for_timeout(600)
+                break
+        except Exception:
+            continue
+
+    try:
+        if modal.count() > 0 and modal.first.is_visible():
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(500)
+    except Exception:
+        pass
+
+
+def _upload_cover_in_modal(page: Any, modal_scope: Any, abs_cover: str) -> bool:
+    """在抖音封面弹窗中通过原生文件选择器或 input[type=file] 注入封面图片。"""
+    up_tab = modal_scope.get_by_text("上传封面")
+    if up_tab.count() > 0 and up_tab.first.is_visible():
+        try:
+            with page.expect_file_chooser(timeout=2500) as fc_info:
+                up_tab.first.click(timeout=2500)
+            fc_info.value.set_files(abs_cover)
+            return True
+        except Exception:
+            page.wait_for_timeout(800)
+
+    for sel in (
+        'input[type="file"][accept*="image"]',
+        '.dy-creator-content-portal input[type="file"]',
+    ):
+        img_in = page.locator(sel)
+        if img_in.count() > 0:
+            img_in.last.set_input_files(abs_cover)
+            return True
+    return False
+
+
+def _confirm_douyin_cover_modal(page: Any, modal_scope: Any) -> bool:
+    """点击封面弹窗内确认按钮并等待弹窗关闭。"""
+    for ok_txt in ("完成", "确定", "保存"):
+        for loc in (
+            modal_scope.get_by_role("button", name=ok_txt, exact=True),
+            modal_scope.get_by_text(ok_txt, exact=True),
+        ):
+            try:
+                if loc.count() > 0 and loc.first.is_visible():
+                    loc.first.click(timeout=3000)
+                    page.wait_for_timeout(1200)
+                    if modal_scope.count() == 0 or not modal_scope.first.is_visible():
+                        return True
+            except Exception:
+                continue
+    return False
+
+
 def _try_upload_douyin_cover(page: Any, abs_cover: str) -> bool:
+    """尝试上传并应用抖音视频自定义封面；无论成败均保证关闭封面模态框不遮挡表单。"""
     if not abs_cover:
         return False
+    opened = False
     try:
         for text in ("选择封面", "上传封面", "更换封面"):
             btn = page.get_by_text(text)
             if btn.count() > 0 and btn.first.is_visible():
                 btn.first.click(timeout=3000)
                 page.wait_for_timeout(1200)
+                opened = True
                 break
-        up_tab = page.get_by_text("上传封面")
-        if up_tab.count() > 0 and up_tab.first.is_visible():
-            up_tab.first.click(timeout=2000)
-            page.wait_for_timeout(800)
-        img_in = page.locator('input[type="file"][accept*="image"]')
-        if img_in.count() > 0:
-            img_in.last.set_input_files(abs_cover)
-            page.wait_for_timeout(2500)
-            for ok_txt in ("完成", "确定", "保存"):
-                ok_btn = page.get_by_text(ok_txt, exact=True)
-                if ok_btn.count() > 0 and ok_btn.first.is_visible():
-                    ok_btn.first.click(timeout=2000)
-                    page.wait_for_timeout(1200)
-                    break
-            return True
+        if not opened:
+            return False
+
+        modal_scope = page.locator(".dy-creator-content-portal")
+        scope = modal_scope.first if modal_scope.count() > 0 else page
+        if not _upload_cover_in_modal(page, scope, abs_cover):
+            return False
+
+        page.wait_for_timeout(2500)
+        return _confirm_douyin_cover_modal(page, scope)
     except Exception:
         return False
-    return False
+    finally:
+        if opened:
+            _close_douyin_cover_modal(page)
 
 
 def _click_douyin_action(page: Any, action: str) -> str:

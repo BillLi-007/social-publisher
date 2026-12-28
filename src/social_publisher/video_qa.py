@@ -81,7 +81,7 @@ def slice_spec_for_preview(spec: dict[str, Any], preview_sec: float) -> tuple[di
     }
 
 
-def _load_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+def load_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     """优先加载系统清晰中英文字体，缺失时平滑回退默认字体。"""
     candidates = (
         "C:/Windows/Fonts/msyhbd.ttc",
@@ -99,11 +99,95 @@ def _load_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     return ImageFont.load_default()
 
 
-def _format_timestamp(sec: float) -> str:
+# 保持历史内部命名兼容
+_load_font = load_font
+
+
+def format_timestamp(sec: float) -> str:
     """将秒数格式化为 MM:SS.d 时间戳角标。"""
     mins = int(sec // 60)
     rem = sec - mins * 60
     return f"{mins:02d}:{rem:04.1f}"
+
+
+_format_timestamp = format_timestamp
+
+
+def is_dark_frame(img: Image.Image, *, mean_threshold: float = 8.0, std_threshold: float = 6.0) -> bool:
+    """判断单帧画面是否为纯黑/极暗废帧（用于避开 0.00s 黑场与 QA 黑帧检测）。"""
+    gray = img.convert("L").resize((160, 160), Image.Resampling.BILINEAR)
+    stat = ImageStat.Stat(gray)
+    return stat.mean[0] < mean_threshold and stat.stddev[0] < std_threshold
+
+
+def draw_percent_grid(
+    img: Image.Image,
+    *,
+    divisions: int = 10,
+    show_labels: bool = True,
+) -> Image.Image:
+    """在图像上叠加 10% 百分比坐标网格线与边缘刻度数字，辅助精确读取主体构图坐标。"""
+    base = img.convert("RGBA")
+    w, h = base.size
+    overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(overlay)
+    divs = max(2, int(divisions))
+
+    font_size = max(11, min(18, int(min(w, h) * 0.022)))
+    label_font = load_font(font_size)
+
+    for idx in range(1, divs):
+        pct = int(round(idx * 100 / divs))
+        x = int(round(w * idx / divs))
+        y = int(round(h * idx / divs))
+        is_mid = pct == 50
+        line_color = (56, 189, 248, 175) if is_mid else (255, 255, 255, 120)
+        line_width = 2 if is_mid else 1
+
+        draw.line([(x, 0), (x, h)], fill=line_color, width=line_width)
+        draw.line([(0, y), (w, y)], fill=line_color, width=line_width)
+
+        if show_labels and (pct % 20 == 0 or is_mid or min(w, h) >= 540):
+            # 顶部横向百分比刻度（X 轴）
+            x_label = f"{pct}%"
+            draw.rectangle((max(0, x - 16), 2, min(w - 1, x + 22), 2 + font_size + 4), fill=(15, 23, 42, 165))
+            draw.text((max(2, x - 14), 3), x_label, fill=(248, 250, 252, 235), font=label_font)
+            # 左侧纵向百分比刻度（Y 轴）
+            y_label = f"{pct}%"
+            draw.rectangle((2, max(0, y - font_size // 2 - 2), 40, min(h - 1, y + font_size // 2 + 3)), fill=(15, 23, 42, 165))
+            draw.text((4, max(2, y - font_size // 2 - 1)), y_label, fill=(248, 250, 252, 235), font=label_font)
+
+    return Image.alpha_composite(base, overlay).convert("RGB")
+
+
+def extract_frame_image(video_path: Path, ts: float, ffmpeg_bin: str) -> Image.Image | None:
+    """用 ffmpeg 在指定时间点（秒）精确抽取单帧并返回 RGB Image（失败返回 None）。"""
+    with tempfile.TemporaryDirectory(prefix="social_pub_fr_") as tmp_str:
+        fp = Path(tmp_str) / "frame.png"
+        proc = subprocess.run(
+            [
+                ffmpeg_bin,
+                "-y",
+                "-v",
+                "error",
+                "-ss",
+                f"{max(0.0, ts):.3f}",
+                "-i",
+                str(video_path),
+                "-frames:v",
+                "1",
+                "-q:v",
+                "2",
+                str(fp),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if proc.returncode != 0 or not fp.is_file():
+            return None
+        with Image.open(fp) as im:
+            return im.convert("RGB")
 
 
 def generate_contact_sheet(
@@ -113,8 +197,11 @@ def generate_contact_sheet(
     cols: int = 4,
     max_frames: int = 12,
     tile_width: int = 360,
+    sample_fps: float | None = None,
+    timestamps: list[float] | None = None,
+    header_prefix: str = "QA Contact Sheet",
 ) -> Path:
-    """从渲染完成的 MP4 均匀抽取关键帧并拼装带时间戳和元信息的高清 Contact Sheet 质检图。"""
+    """从 MP4 按指定时间戳/帧率或均匀间隔抽取关键帧，拼装带时间戳与规格的高清 Contact Sheet。"""
     if not video_path.is_file():
         raise FileNotFoundError(f"无法生成 Contact Sheet，视频文件不存在：{video_path}")
 
@@ -122,18 +209,25 @@ def generate_contact_sheet(
     ffprobe = find_bundled_binary("ffprobe")
     meta = probe_video_meta(video_path, ffprobe)
     duration = max(0.5, meta.duration_sec)
-    frame_count = max(1, min(max_frames, max(4, int(math.ceil(duration / 2.5)))))
 
-    # 均匀分布采样点（避开 0.00s 黑场与最后一帧淡出）
-    timestamps = [
-        round(min(duration - 0.12, max(0.12, duration * (idx + 0.5) / frame_count)), 2)
-        for idx in range(frame_count)
-    ]
+    if timestamps:
+        resolved_ts = [round(min(max(0.0, float(t)), max(0.0, duration - 0.04)), 2) for t in timestamps[: max(1, max_frames)]]
+    elif sample_fps and sample_fps > 0:
+        step = 1.0 / float(sample_fps)
+        count = max(1, min(max_frames, int(math.floor(duration * sample_fps)) + 1))
+        resolved_ts = [round(min(max(0.0, duration - 0.04), idx * step), 2) for idx in range(count)]
+    else:
+        frame_count = max(1, min(max_frames, max(4, int(math.ceil(duration / 2.5)))))
+        # 均匀分布采样点（避开 0.00s 黑场与最后一帧淡出）
+        resolved_ts = [
+            round(min(duration - 0.12, max(0.12, duration * (idx + 0.5) / frame_count)), 2)
+            for idx in range(frame_count)
+        ]
 
     with tempfile.TemporaryDirectory(prefix="social_pub_cs_") as tmp_dir:
         tmp_root = Path(tmp_dir)
         tiles: list[tuple[float, Image.Image]] = []
-        for idx, ts in enumerate(timestamps):
+        for idx, ts in enumerate(resolved_ts):
             frame_png = tmp_root / f"frame-{idx + 1:02d}.png"
             proc = subprocess.run(
                 [
@@ -177,11 +271,11 @@ def generate_contact_sheet(
         sheet = Image.new("RGB", (sheet_w, sheet_h), (15, 23, 42))
         draw = ImageDraw.Draw(sheet)
 
-        title_font = _load_font(22)
-        badge_font = _load_font(18)
+        title_font = load_font(22)
+        badge_font = load_font(18)
 
         header_text = (
-            f"QA Contact Sheet  |  {video_path.name}  |  "
+            f"{header_prefix}  |  {video_path.name}  |  "
             f"{meta.width}x{meta.height}  |  {duration:.2f}s  |  {len(tiles)} frames"
         )
         draw.text((pad, 20), header_text, fill=(248, 250, 252), font=title_font)
@@ -195,7 +289,7 @@ def generate_contact_sheet(
             draw.rectangle((x, y, x + tile_width - 1, y + tile_h + footer_bar_h - 1), outline=(71, 85, 105), width=2)
             draw.rectangle((x + 1, y + tile_h, x + tile_width - 2, y + tile_h + footer_bar_h - 2), fill=(30, 41, 59))
 
-            label = f"#{idx + 1:02d}   {_format_timestamp(ts)}"
+            label = f"#{idx + 1:02d}   {format_timestamp(ts)}"
             draw.text((x + 12, y + tile_h + 6), label, fill=(56, 189, 248), font=badge_font)
 
         out_png.parent.mkdir(parents=True, exist_ok=True)
@@ -387,7 +481,7 @@ def normalize_video_loudness(
     }
 
 
-def _probe_streams_detail(video_path: Path, ffprobe_bin: str) -> dict[str, Any]:
+def probe_streams_detail(video_path: Path, ffprobe_bin: str) -> dict[str, Any]:
     """用 ffprobe 解析视频轨、音频轨时长与基础编码规格。"""
     proc = subprocess.run(
         [
@@ -437,6 +531,9 @@ def _probe_streams_detail(video_path: Path, ffprobe_bin: str) -> dict[str, Any]:
         "audio_duration_sec": round(a_dur, 3),
         "av_sync_diff_sec": round(abs(v_dur - a_dur), 3) if (v_stream and a_stream) else 0.0,
     }
+
+
+_probe_streams_detail = probe_streams_detail
 
 
 def _detect_long_silences(video_path: Path, ffmpeg_bin: str, min_silence_sec: float) -> list[dict[str, float]]:
@@ -570,4 +667,169 @@ def inspect_video_delivery(
         "long_silences": long_silences,
         "errors": errors,
         "warnings": warnings,
+    }
+
+
+def generate_comparison_sheet(
+    ref_video: str | Path,
+    gen_video: str | Path,
+    out_png: str | Path,
+    *,
+    timestamps: list[float] | None = None,
+    max_frames: int = 6,
+    tile_width: int = 360,
+    draw_grid: bool = True,
+) -> dict[str, Any]:
+    """抽取参考原片与生成成片在相同秒数节点的对比帧，拼装上下对齐的定向返工对比图。
+
+    上排展示 REF 参考原片、下排展示 GEN 生成成片，默认叠加 10% 百分比坐标网格，
+    便于快速定位构图坐标、机位位移、恒定锚点、动作幅度或光影肤质哪一维发生漂移。
+    """
+    ref_path = Path(ref_video).resolve()
+    gen_path = Path(gen_video).resolve()
+    if not ref_path.is_file():
+        raise FileNotFoundError(f"参考原片不存在：{ref_path}")
+    if not gen_path.is_file():
+        raise FileNotFoundError(f"生成成片不存在：{gen_path}")
+
+    ffmpeg = find_bundled_binary("ffmpeg")
+    ffprobe = find_bundled_binary("ffprobe")
+    ref_streams = probe_streams_detail(ref_path, ffprobe)
+    gen_streams = probe_streams_detail(gen_path, ffprobe)
+
+    ref_dur = max(0.2, float(ref_streams["duration_sec"] or 0.2))
+    gen_dur = max(0.2, float(gen_streams["duration_sec"] or 0.2))
+    common_dur = min(ref_dur, gen_dur)
+    frame_limit = max(2, min(10, int(max_frames)))
+
+    if timestamps:
+        resolved_ts = [round(max(0.0, float(t)), 2) for t in timestamps[:frame_limit]]
+    else:
+        # 覆盖首帧附近 + 均匀时间点 + 尾段附近，便于一眼定位前中后段漂移
+        if frame_limit == 2:
+            resolved_ts = [round(min(0.15, common_dur * 0.1), 2), round(max(0.15, common_dur - 0.15), 2)]
+        else:
+            start_t = min(0.1, common_dur * 0.05)
+            end_t = max(start_t + 0.1, common_dur - 0.12)
+            step = (end_t - start_t) / (frame_limit - 1)
+            resolved_ts = [round(start_t + idx * step, 2) for idx in range(frame_limit)]
+
+    pairs: list[dict[str, Any]] = []
+    ref_aspect = (ref_streams["height"] or 16) / max(1, ref_streams["width"] or 9)
+    tile_h = max(140, int(round(tile_width * ref_aspect)))
+
+    for ts in resolved_ts:
+        ref_ts = min(ts, max(0.0, ref_dur - 0.04))
+        gen_ts = min(ts, max(0.0, gen_dur - 0.04))
+        ref_img = extract_frame_image(ref_path, ref_ts, ffmpeg)
+        gen_img = extract_frame_image(gen_path, gen_ts, ffmpeg)
+        if ref_img is None or gen_img is None:
+            continue
+
+        ref_resized = ref_img.resize((tile_width, tile_h), Image.Resampling.LANCZOS)
+        gen_resized = gen_img.resize((tile_width, tile_h), Image.Resampling.LANCZOS)
+
+        # 计算像素级平均绝对差（仅作参考指标，辅助快速定位漂移最大的节点）
+        diff_img = ImageChops.difference(
+            ref_resized.convert("L").resize((128, 128), Image.Resampling.BILINEAR),
+            gen_resized.convert("L").resize((128, 128), Image.Resampling.BILINEAR),
+        )
+        luma_diff = round(float(ImageStat.Stat(diff_img).mean[0]), 2)
+
+        if draw_grid:
+            ref_resized = draw_percent_grid(ref_resized, show_labels=True)
+            gen_resized = draw_percent_grid(gen_resized, show_labels=True)
+
+        pairs.append(
+            {
+                "timestamp_sec": ts,
+                "ref_img": ref_resized,
+                "gen_img": gen_resized,
+                "luma_diff": luma_diff,
+            }
+        )
+
+    if not pairs:
+        raise RuntimeError("未能从对比视频中抽取任何有效帧，请检查输入文件是否完整")
+
+    pad = 16
+    row_label_w = 52
+    header_h = 84
+    col_bar_h = 34
+    cols = len(pairs)
+
+    canvas_w = pad + row_label_w + cols * (tile_width + pad)
+    canvas_h = header_h + col_bar_h + pad + tile_h + pad + tile_h + pad
+    sheet = Image.new("RGB", (canvas_w, canvas_h), (15, 23, 42))
+    draw = ImageDraw.Draw(sheet)
+
+    title_font = load_font(20)
+    sub_font = load_font(15)
+    badge_font = load_font(16)
+
+    draw.text(
+        (pad, 14),
+        f"Side-by-Side Frame Diff  |  REF: {ref_path.name}  vs  GEN: {gen_path.name}",
+        fill=(248, 250, 252),
+        font=title_font,
+    )
+    dur_diff = round(gen_dur - ref_dur, 3)
+    draw.text(
+        (pad, 46),
+        (
+            f"REF {ref_streams['width']}x{ref_streams['height']} @{ref_streams['fps']}fps ({ref_dur:.2f}s)   |   "
+            f"GEN {gen_streams['width']}x{gen_streams['height']} @{gen_streams['fps']}fps ({gen_dur:.2f}s)   |   "
+            f"Duration Delta: {dur_diff:+.2f}s   |   Grid: {'10%' if draw_grid else 'OFF'}"
+        ),
+        fill=(148, 163, 184),
+        font=sub_font,
+    )
+
+    ref_y = header_h + col_bar_h
+    gen_y = ref_y + tile_h + pad
+
+    # 左侧 REF / GEN 行标签条
+    draw.rectangle((pad, ref_y, pad + row_label_w - 8, ref_y + tile_h - 1), fill=(30, 58, 138))
+    draw.text((pad + 8, ref_y + tile_h // 2 - 10), "REF", fill=(224, 242, 254), font=badge_font)
+    draw.rectangle((pad, gen_y, pad + row_label_w - 8, gen_y + tile_h - 1), fill=(21, 94, 117))
+    draw.text((pad + 6, gen_y + tile_h // 2 - 10), "GEN", fill=(207, 250, 254), font=badge_font)
+
+    frame_metrics: list[dict[str, Any]] = []
+    for idx, item in enumerate(pairs):
+        x = pad + row_label_w + idx * (tile_width + pad)
+        ts = float(item["timestamp_sec"])
+        luma_diff = float(item["luma_diff"])
+
+        # 顶部时间节点与亮度差角标
+        draw.rectangle((x, header_h, x + tile_width - 1, header_h + col_bar_h - 4), fill=(30, 41, 59))
+        draw.text(
+            (x + 10, header_h + 6),
+            f"#{idx + 1:02d}  {format_timestamp(ts)}   (ΔL={luma_diff:.1f})",
+            fill=(56, 189, 248),
+            font=badge_font,
+        )
+
+        sheet.paste(item["ref_img"], (x, ref_y))
+        draw.rectangle((x, ref_y, x + tile_width - 1, ref_y + tile_h - 1), outline=(96, 165, 250), width=2)
+
+        sheet.paste(item["gen_img"], (x, gen_y))
+        draw.rectangle((x, gen_y, x + tile_width - 1, gen_y + tile_h - 1), outline=(34, 211, 238), width=2)
+
+        frame_metrics.append({"index": idx + 1, "timestamp_sec": ts, "luma_diff": luma_diff})
+
+    out_path = Path(out_png).resolve()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(out_path, format="PNG")
+
+    return {
+        "ok": True,
+        "output": str(out_path),
+        "ref_video": str(ref_path),
+        "gen_video": str(gen_path),
+        "ref_streams": ref_streams,
+        "gen_streams": gen_streams,
+        "duration_delta_sec": dur_diff,
+        "draw_grid": draw_grid,
+        "frames": frame_metrics,
+        "rework_tip": "请对照上下两排 10% 坐标网格定位漂移维度（构图坐标/机位位移/恒定锚点/动作幅度/光影肤质/卡点），每次只改 1~2 个提示词段落。",
     }
