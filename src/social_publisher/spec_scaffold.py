@@ -400,6 +400,374 @@ def build_spec_from_image_dir(
     }
 
 
+def _collect_wiki3d_sources(parts: Sequence[dict[str, Any]]) -> list[dict[str, str]]:
+    """去重整理 Wiki3D 词条上游权威来源引用（存入 _wiki3d_meta 供人工核验，不写入正文 URL）。"""
+    seen: set[str] = set()
+    refs: list[dict[str, str]] = []
+    for p in parts:
+        src = str(p.get("source") or "").strip()
+        url = str(p.get("url") or "").strip()
+        key = f"{src}|{url}"
+        if (src or url) and key not in seen:
+            seen.add(key)
+            refs.append({"source": src, "url": url})
+    return refs
+
+
+def build_spec_from_wiki3d(
+    target: str,
+    *,
+    topic_title: str = "",
+    mode: str = "video",
+    theme: str = "swiss_editorial",
+    tags: Sequence[str] = (),
+    ai_disclosure: str = "ai_assisted",
+    allow_restricted: bool = False,
+    wiki3d_dir: str | Path | None = None,
+) -> dict[str, Any]:
+    """根据 Wiki3D 主题 ID（如 lockchamber / jet）或导览路线（如 journey:hearing）生成声明式 spec.json 草案。"""
+    from .wiki3d_catalog import get_journey_info, get_topic_info
+
+    raw_target = target.strip()
+    if not raw_target:
+        raise ValueError("--from-wiki3d 必须指定主题 ID（如 lockchamber）或路线（如 journey:hearing）")
+
+    is_journey = raw_target.lower().startswith("journey:")
+    effective_mode = mode if mode in ("cards", "video") else "video"
+
+    if is_journey:
+        jid = raw_target.split(":", 1)[1].strip()
+        jinfo = get_journey_info(jid, allow_restricted=allow_restricted, wiki3d_dir=wiki3d_dir)
+        stops = jinfo.get("stops") or []
+        subject_zh = str(jinfo.get("subjectZh") or "硬核科普")
+        raw_title = topic_title.strip() or f"3D拆解：{jinfo.get('title', jid)}"
+        xhs_title = _clip_xhs_title(raw_title, max_chars=19)
+        dy_title = _clip_xhs_title(raw_title, max_chars=28)
+        default_tags = [t for t in ("3D科普", "硬核科普", subject_zh, "原理拆解", "涨知识") if t]
+        effective_tags = list(normalize_tags(tags)) if tags else default_tags[:5]
+        sources = _collect_wiki3d_sources(stops)
+        quiz = jinfo.get("quiz") if isinstance(jinfo.get("quiz"), dict) else None
+        quiz_line = f"\n\n互动小测：{quiz.get('ask', '')}（欢迎在评论区留下你的判断）" if quiz and quiz.get("ask") else ""
+        content = (
+            f"把这条 3D 跨学科科普路线拆给你看（共 {len(stops)} 站）：\n\n"
+            + "\n".join(
+                f"▫️第{s['index']}站｜{s.get('topicTitle', s['topic'])} · {s.get('partName', s['part'])}"
+                for s in stops[:6]
+            )
+            + quiz_line
+            + "\n\n3D 结构模型开源自 Wiki3D（MIT），图文/口播经中文化二次创作整理，示意动画侧重演示核心工作原理。"
+        )
+        meta = {
+            "kind": "journey",
+            "id": jinfo["id"],
+            "titleEn": jinfo.get("title", ""),
+            "descriptionEn": jinfo.get("description", ""),
+            "stops": [
+                {
+                    "ref": s.get("ref"),
+                    "partName": s.get("partName"),
+                    "promptEn": s.get("prompt"),
+                    "bodyEn": s.get("partBody"),
+                }
+                for s in stops
+            ],
+            "quiz": quiz,
+            "sources": sources,
+        }
+
+        if effective_mode == "video":
+            slides: list[dict[str, Any]] = [
+                {
+                    "kind": "cover",
+                    "tag": f"3D 原理路线 · {subject_zh}",
+                    "title": xhs_title,
+                    "subtitle": f"{len(stops)} 站全三维透视拆解 · 建议先收藏",
+                    "badge": "Wiki3D 开源建模",
+                    "narration": f"用3D透视动画，带你一口气看懂{xhs_title}背后的完整原理。",
+                }
+            ]
+            for s in stops[:6]:
+                tid = str(s.get("topic") or "")
+                pid = str(s.get("part") or "")
+                pname = str(s.get("partName") or pid)
+                slides.append(
+                    {
+                        "kind": "video_clip",
+                        "clipLayout": "full",
+                        "tag": f"第 {s['index']} 站 · {s.get('topicTitle', tid)}",
+                        "title": pname,
+                        "videoGen": {
+                            "provider": "wiki3d",
+                            "topic": tid,
+                            "theme": "dark_lab",
+                            "allowRestricted": allow_restricted,
+                            "shots": [
+                                {"weight": 1.0, "focus": "", "orbitDeg": 18},
+                                {
+                                    "weight": 2.2,
+                                    "focus": pid,
+                                    "orbitDeg": 14,
+                                    "callout": {"partId": pid, "label": pname, "sub": str(s.get("partSubtitle") or "")[:24]},
+                                },
+                            ],
+                        },
+                        "narration": f"第{s['index']}站我们来看{pname}，请结合 _wiki3d_meta 英文原稿改写为自然中文口播。",
+                    }
+                )
+            slides.append(
+                {
+                    "kind": "outro",
+                    "tag": "原理收官",
+                    "title": "转一圈就看懂结构原理",
+                    "subtitle": "3D 模型开源自 Wiki3D (MIT)",
+                    "cta": "评论区说说下期想拆什么机械或自然结构",
+                    "narration": "这就是整套机制的完整三维拆解，3D模型开源自Wiki3D，下期你想看哪个原理拆解，评论区告诉我。",
+                }
+            )
+            return {
+                "mode": "video",
+                "theme": "cyber_tech" if theme == "swiss_editorial" else theme,
+                "title": xhs_title,
+                "content": content,
+                "tags": effective_tags,
+                "ai_disclosure": ai_disclosure,
+                "audio": {
+                    "mode": "full",
+                    "bgm": "tech-pulse.mp3",
+                    "captionStyle": "karaoke",
+                    "autoSfx": True,
+                    "normalizeLoudness": True,
+                },
+                "platforms": {
+                    "xhs": {"composition": "XhsDeck34", "tags": effective_tags[:6]},
+                    "douyin": {"title": dy_title, "composition": "XhsDeck916", "tags": effective_tags[:4]},
+                },
+                "slides": slides,
+                "_wiki3d_meta": meta,
+            }
+
+        cards: list[dict[str, Any]] = [
+            {
+                "type": "cover",
+                "badge": f"3D 原理路线 · {subject_zh}",
+                "title_line1": xhs_title,
+                "title_line2": "从头到尾一镜拆透",
+                "subtitle": f"串联 {len(stops)} 个关键 3D 结构部件 · 建议收藏慢看",
+                "footer_left": "3D 交互百科原理图解",
+                "footer_right": "Wiki3D (MIT)",
+            }
+        ]
+        for s in stops[:5]:
+            tid = str(s.get("topic") or "")
+            pid = str(s.get("part") or "")
+            pname = str(s.get("partName") or pid)
+            cards.append(
+                {
+                    "type": "wiki3d_card",
+                    "badge": f"STEP 0{s['index']}",
+                    "heading": pname,
+                    "subtitle": str(s.get("partSubtitle") or s.get("topicTitle") or tid),
+                    "topic": tid,
+                    "focus": pid,
+                    "allowRestricted": allow_restricted,
+                    "callouts": [{"partId": pid, "label": pname, "sub": str(s.get("partSubtitle") or "")[:20]}],
+                    "summary": f"关键结构：{pname}（请参考 _wiki3d_meta 改写为简明中文要点）",
+                    "points": [
+                        f"所属模型：{s.get('topicTitle', tid)}",
+                        "建议补充：该部件如何承接上一站动作并推动下一站运转",
+                    ],
+                    "footer_left": f"参考口径：{s.get('source') or '公开科普资料'}",
+                    "footer_right": "3D 模型开源自 Wiki3D (MIT)",
+                }
+            )
+        return {
+            "theme": theme,
+            "title": xhs_title,
+            "content": content,
+            "tags": effective_tags,
+            "ai_disclosure": ai_disclosure,
+            "platforms": {"douyin": {"title": dy_title, "tags": effective_tags[:4]}},
+            "cards": cards,
+            "_wiki3d_meta": meta,
+        }
+
+    # 单主题模式
+    tinfo = get_topic_info(raw_target, allow_restricted=allow_restricted, wiki3d_dir=wiki3d_dir)
+    tid = str(tinfo["id"])
+    parts = tinfo.get("parts") or []
+    subject_zh = str(tinfo.get("subjectZh") or "硬核科普")
+    raw_title = topic_title.strip() or f"3D拆解：{tinfo.get('title', tid)}"
+    xhs_title = _clip_xhs_title(raw_title, max_chars=19)
+    dy_title = _clip_xhs_title(raw_title, max_chars=28)
+    default_tags = [t for t in ("3D科普", "硬核科普", subject_zh, "原理拆解", "结构图解") if t]
+    effective_tags = list(normalize_tags(tags)) if tags else default_tags[:5]
+    sources = _collect_wiki3d_sources(parts)
+
+    content = (
+        f"把「{tinfo.get('title', tid)}」切开转两圈，内部 {len(parts)} 个核心结构一眼看清：\n\n"
+        + "\n".join(f"▫️{p['name']}｜{p.get('subtitle') or '待补充中文解析'}" for p in parts[:6])
+        + "\n\n3D 结构模型开源自 Wiki3D（MIT），图文/口播经中文化整理，教学示意模型重点呈现工作原理。"
+    )
+    meta = {
+        "kind": "topic",
+        "id": tid,
+        "titleEn": tinfo.get("title", ""),
+        "subject": tinfo.get("subject", ""),
+        "subjectZh": subject_zh,
+        "phases": tinfo.get("phases") or [],
+        "parts": [
+            {"id": p["id"], "name": p["name"], "subtitle": p.get("subtitle", ""), "bodyEn": p.get("body", "")}
+            for p in parts
+        ],
+        "sources": sources,
+    }
+
+    featured_parts = parts[:4]
+    if effective_mode == "video":
+        shots: list[dict[str, Any]] = [
+            {"weight": 1.3, "focus": "", "orbitDeg": 26, "badge": f"总览 · {tinfo.get('title', tid)}"}
+        ]
+        for idx_p, p in enumerate(featured_parts, start=1):
+            shots.append(
+                {
+                    "weight": 1.8,
+                    "focus": p["id"],
+                    "orbitDeg": 14,
+                    "badge": f"结构 0{idx_p} · {p['name']}",
+                    "callout": {"partId": p["id"], "label": p["name"], "sub": str(p.get("subtitle") or "")[:24]},
+                }
+            )
+        slides = [
+            {
+                "kind": "cover",
+                "tag": f"3D 剖面科普 · {subject_zh}",
+                "title": xhs_title,
+                "subtitle": f"{len(featured_parts)} 大核心结构逐帧拆解",
+                "badge": "Wiki3D 开源建模",
+                "narration": f"用3D剖面模型，带你30秒看懂{xhs_title}的内部运转原理。",
+            },
+            {
+                "kind": "video_clip",
+                "clipLayout": "full",
+                "tag": f"3D 内部透视 · {tid}",
+                "title": xhs_title,
+                "videoGen": {
+                    "provider": "wiki3d",
+                    "topic": tid,
+                    "theme": "dark_lab",
+                    "allowRestricted": allow_restricted,
+                    "shots": shots,
+                },
+                "narration": (
+                    "先看整体三维布局，再依次推进拆解核心部件："
+                    + "、".join(p["name"] for p in featured_parts)
+                    + "。请结合 _wiki3d_meta 中的英文参考资料润色为顺口中文解说。"
+                ),
+            },
+            {
+                "kind": "outro",
+                "tag": "原理收官",
+                "title": "看图不如3D转两圈",
+                "subtitle": "3D 模型开源自 Wiki3D (MIT)",
+                "cta": "下期想看哪种机械或自然原理拆解，评论区点题",
+                "narration": "3D模型开源自Wiki3D，你还想看哪种硬核结构拆解，评论区点题。",
+            },
+        ]
+        return {
+            "mode": "video",
+            "theme": "cyber_tech" if theme == "swiss_editorial" else theme,
+            "title": xhs_title,
+            "content": content,
+            "tags": effective_tags,
+            "ai_disclosure": ai_disclosure,
+            "audio": {
+                "mode": "full",
+                "bgm": "tech-pulse.mp3",
+                "captionStyle": "karaoke",
+                "autoSfx": True,
+                "normalizeLoudness": True,
+            },
+            "platforms": {
+                "xhs": {"composition": "XhsDeck34", "tags": effective_tags[:6]},
+                "douyin": {"title": dy_title, "composition": "XhsDeck916", "tags": effective_tags[:4]},
+            },
+            "slides": slides,
+            "_wiki3d_meta": meta,
+        }
+
+    # 图文拆解卡草案（封面 + 总览多点标注卡 + 核心部件特写卡 + 3:4 旋转动图）
+    overview_callouts = [
+        {"partId": p["id"], "label": p["name"], "sub": str(p.get("subtitle") or "")[:18]}
+        for p in featured_parts[:3]
+    ]
+    cards = [
+        {
+            "type": "cover",
+            "badge": f"3D 结构图解 · {subject_zh}",
+            "title_line1": xhs_title,
+            "title_line2": "切开看清每个核心结构",
+            "subtitle": f"收录 {len(parts)} 个关键部位拆解 · 建议收藏",
+            "footer_left": f"学科：{subject_zh}",
+            "footer_right": "Wiki3D (MIT)",
+        },
+        {
+            "type": "wiki3d_card",
+            "badge": "3D 总览",
+            "heading": f"{tinfo.get('title', tid)} 整体结构",
+            "subtitle": "三大核心功能区空间关系一览",
+            "topic": tid,
+            "focus": "",
+            "allowRestricted": allow_restricted,
+            "callouts": overview_callouts,
+            "summary": "先建立整体空间感，后面逐个放大看内部运作细节。",
+            "points": [f"{p['name']}：{p.get('subtitle') or '待补充中文作用说明'}" for p in featured_parts[:3]],
+            "footer_left": f"参考口径：{sources[0]['source'] if sources else '公开科普资料'}",
+            "footer_right": "3D 模型开源自 Wiki3D (MIT)",
+        },
+    ]
+    for idx_p, p in enumerate(featured_parts[:3], start=1):
+        cards.append(
+            {
+                "type": "wiki3d_card",
+                "badge": f"拆解 0{idx_p}",
+                "heading": p["name"],
+                "subtitle": str(p.get("subtitle") or ""),
+                "topic": tid,
+                "focus": p["id"],
+                "allowRestricted": allow_restricted,
+                "callouts": [{"partId": p["id"], "label": p["name"], "sub": str(p.get("subtitle") or "")[:20]}],
+                "summary": f"局部特写：{p['name']}",
+                "points": [
+                    "请参考 _wiki3d_meta 对应英文词条提炼 2-3 条大白话原理解析",
+                    f"参考来源：{p.get('source') or '公开科普资料'}",
+                ],
+                "footer_left": f"Wiki3D 部件：{tid}/{p['id']}",
+                "footer_right": "3D 模型开源自 Wiki3D (MIT)",
+            }
+        )
+    cards.append(
+        {
+            "type": "wiki3d_webp",
+            "topic": tid,
+            "durationSec": 4.5,
+            "fps": 16,
+            "orbitDeg": 32,
+            "allowRestricted": allow_restricted,
+            "attributionText": "3D 模型开源自 Wiki3D (MIT)",
+        }
+    )
+    return {
+        "theme": theme,
+        "title": xhs_title,
+        "content": content,
+        "tags": effective_tags,
+        "ai_disclosure": ai_disclosure,
+        "platforms": {"douyin": {"title": dy_title, "tags": effective_tags[:4]}},
+        "cards": cards,
+        "_wiki3d_meta": meta,
+    }
+
+
 def _parse_override_value(raw: str) -> Any:
     """解析 --set key=value 中的字面值（支持 JSON 数字/布尔/数组/对象，否则保留原字符串）。"""
     text = raw.strip()

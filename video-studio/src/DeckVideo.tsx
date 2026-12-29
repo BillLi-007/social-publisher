@@ -260,7 +260,7 @@ const SlideScene: React.FC<{
           slide={slide}
           accent={accent}
           durationFrames={durationFrames}
-          overlapFrames={8}
+          overlapFrames={0}
           index={index}
           total={total}
         />
@@ -655,11 +655,12 @@ export const DeckVideo: React.FC<DeckVideoProps> = ({
   const safeSlides = slides && slides.length > 0 ? slides : (DEFAULT_DECK_PROPS.slides ?? []);
   const theme = resolveTheme(themeName);
 
-  // 预先计算每页起止帧与是否包含口播（用于 BGM 自动闪避 Ducking）
+  // 预先计算每页起止帧与是否包含口播（cedar_bloom 卡点分镜允许短至 0.6s 严丝合缝对齐真实鼓点）
   const timeline: Array<{ slide: VideoSlide; from: number; dur: number }> = [];
   let cursor = 0;
   for (const slide of safeSlides) {
-    const dur = Math.max(fps * 1.5, Math.round((slide.durationSec ?? 3.5) * fps));
+    const minFrames = slide.kind === "cedar_bloom" ? Math.round(fps * 0.6) : fps * 1.5;
+    const dur = Math.max(minFrames, Math.round((slide.durationSec ?? 3.5) * fps));
     timeline.push({ slide, from: cursor, dur });
     cursor += dur;
   }
@@ -672,14 +673,16 @@ export const DeckVideo: React.FC<DeckVideoProps> = ({
   const captionStyle: CaptionStyleName = audioResolved?.captionStyle || "karaoke";
 
   const isCedarDeck = safeSlides.length > 0 && safeSlides[0].kind === "cedar_bloom";
-  // 动态计算每一帧的 BGM 音量：常规 0.6s 淡入（cedar_bloom 卡点大片改为 0.08s 极速淡入避免首拍发闷）+ 口播闪避 + 结尾淡出
+  // 动态计算每一帧的 BGM 音量：cedar_bloom 首拍不淡入（音频已做 8ms 无损斜坡），结尾保留最后 0.35s 干脆收尾
   const calcBgmVolume = (f: number): number => {
-    const fadeInFrames = Math.max(1, Math.round(fps * (isCedarDeck ? 0.08 : 0.6)));
-    const fadeOutFrames = Math.max(1, Math.round(fps * (isCedarDeck ? 0.75 : 1.2)));
-    const fadeIn = interpolate(f, [0, fadeInFrames], [0, 1], {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-    });
+    const fadeInFrames = isCedarDeck ? 1 : Math.max(1, Math.round(fps * 0.6));
+    const fadeOutFrames = Math.max(1, Math.round(fps * (isCedarDeck ? 0.35 : 1.2)));
+    const fadeIn = isCedarDeck
+      ? 1
+      : interpolate(f, [0, fadeInFrames], [0, 1], {
+          extrapolateLeft: "clamp",
+          extrapolateRight: "clamp",
+        });
     const fadeOut = interpolate(f, [Math.max(0, durationInFrames - fadeOutFrames), durationInFrames], [1, 0], {
       extrapolateLeft: "clamp",
       extrapolateRight: "clamp",
@@ -697,7 +700,7 @@ export const DeckVideo: React.FC<DeckVideoProps> = ({
         backgroundSize: "100% 100%, 100% 100%, 40px 40px, 40px 40px",
       };
 
-  const cedarOverlapFrames = 8;
+  const cedarOverlapFrames = 0;
 
   return (
     <AbsoluteFill style={rootBg}>

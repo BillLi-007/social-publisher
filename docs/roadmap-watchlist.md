@@ -68,3 +68,15 @@
 - **未来触发条件**：
   - [ ] Meta 开放官方稳定 HTTP/SDK API 且支持标准 Key 鉴权与长连接轮询；
   - [ ] 届时直接通过 `video_gen.py` 新增可选 provider 或 `openai_compat` / `command` 零侵入接入即可。
+
+---
+
+## 3. Wiki3D（`pshenok/Wiki3D`）— 开源 3D 交互科普百科（已完整吸收落地）
+
+- **落地时间**：2026-12-29
+- **项目仓库**：<https://github.com/pshenok/Wiki3D>（`v0.10.0`，623 模型 / 2158 词条 / 69 导览路线 / 17 学科）
+- **协议分层**：622 个程序化 Three.js 场景与代码为 **MIT**；英文词条文本为 **CC BY 4.0**；`human` 解剖网格（`model.bin` / `female.bin`）为 **CC BY-SA 4.0**（工程默认屏蔽，防止同协议传染与医疗解剖审核风险）。
+- **已吸收落地能力（精准填补 Bloodshot 暂缓后的 Windows 零算力 3D 拆解镜头空位）**：
+  1. **外置缓存与 ESM 目录检索（`wiki3d_catalog.py` + `social-pub wiki3d`）**：按需同步至 `~/.social-publisher/wiki3d`（支持 git 浅克隆 + HTTPS ZIP 代理回退，零污染主仓库），毫秒级检索 17 学科模型、部件锚点与 69 条跨学科 Journeys；
+  2. **确定性 3D 导演渲染引擎（`wiki3d_engine.py`）**：自建纯净中文 WebGL2 导演壳（不录原英文 UI、优先启用硬件 GPU 防止 SwiftShader 降级），支持多机位平滑运镜（对数变焦 + 最短弧偏航）、中文 3D 锚点 SVG 引线标注与 4 套主题底色；
+  3. **视频 / 图卡 / 动图全管线融合**：`video_gen.py` 新增 `provider: "wiki3d"`（自动继承平台 3:4 / 9:16 / 16:9 画幅与 Edge-TTS 口播精确秒数），`renderer.py` 新增 `wiki3d_card` 与 `wiki3d_webp`，`spec_scaffold.py` 支持 `init-spec --from-wiki3d <topic|journey:id>`，`linter.py` 内置受限主题拦截、部件 ID 核验与开源署名检查。

@@ -18,6 +18,8 @@ video-studio/public/sfx/
 # Generated render outputs & logs
 outputs/
 *.log
+**/assets/generated_clips/
+**/assets/wiki3d_stills/
 
 # Environment & secrets
 .env

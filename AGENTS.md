@@ -4,7 +4,8 @@
 
 1. **检索与核验内容**：先做事实检索与口径校验（也可先用 `social-pub init-spec --from-trend <TrendRadar导出文件> --out posts/<slug>.spec.json` 从上游热榜快速生成草案），严格遵守 `docs/copywriting-guide.md`（小红书标题 ≤ 20、抖音标题 ≤ 30、正文 ≤ 920 UTF-16、严禁外链/私域导流/限流词、**严禁在正文/图卡/口播中写“由 AI 自动发布 / AI 托管”**、非新闻资质避免强时政领导人对抗标题、数据标清口径、**对照第 6 节去 AI 腔清单降味**），并结合选题提炼与内容强相关的**平台热门话题标签**（小红书 4–8 个、抖音 3–5 个；优先选用平台高频热词而非冷门造词）。
 2. **产出声明式 Spec**：按 `docs/spec-schema.md` 在 `posts/YYYY-MM-DD-<slug>.spec.json` 生成 1 份配置，推荐显式填写 `"tags": [...]` 及 `"ai_disclosure": "ai_assisted" | "ai_generated" | "none"`（若含 AI 配音/生图/视频务必配置，发布器将自动勾选平台原生「包含 AI 合成内容」声明开关；及按需在 `"platforms": { "douyin": { "tags": [...], "ai_disclosure": "..." } }` 针对平台定制 3–5 个高热垂类词；发布时适配器会自动触发平台 `#` 话题联想菜单，按相关性与播放/浏览热度点选官方蓝标热门话题），按需选用：
-   - **图文卡片**：`cover` / `timeline` / `matrix` / `chart` / `list`（内置 `swiss_editorial` 瑞士网格杂志风、`glass_aurora`、`cyber_tech` 等 6 套主题，渲染时自动执行 DOM 溢出/裁切检测）
+   - **图文卡片**：`cover` / `timeline` / `matrix` / `chart` / `list` / `wiki3d_card`（内置 `swiss_editorial` 瑞士网格杂志风、`glass_aurora`、`cyber_tech` 等 6 套主题，渲染时自动执行 DOM 溢出/裁切检测）
+   - **Wiki3D 3D 交互科普引擎（零算力费）**：先通过 `social-pub wiki3d sync` 同步外置 622 个 MIT 程序化 3D 科普模型至 `~/.social-publisher/wiki3d`（默认屏蔽 CC BY-SA 4.0 受限主题 `human`，使用 Wiki3D 时建议在正文或片尾注明“3D 模型开源自 Wiki3D”）；支持 `social-pub wiki3d search / info / journeys` 检索 17 学科与 69 条导览路线，`social-pub init-spec --from-wiki3d <topic|journey:id> --mode video|cards` 一键出草案，并在图文中用 `wiki3d_card` / `wiki3d_webp`、在视频 `video_clip` 中用 `videoGen.provider: "wiki3d"` 自动按平台画幅与口播时长逐帧渲染多机位中文标注 3D 镜头
    - **视频原生字幕金句长图**：`subtitle_quote`（或命令行 `social-pub quote-card`），从视频 + SRT/时间戳精确抽帧并保留原画面字幕像素无缝拼接，不做 OCR 重绘
    - **专业统计图表**：`echarts`（离线内置 `assets/echarts.min.js`，分类轴记得配 `"interval": 0`）
    - **插画/漫画/信息图混排**：先调内置 `image-generator` 或全局 `baoyu-*` 技能出图，再用 `illustration`（`split` / `poster`）或 `image` 合入；若 `baoyu-xhs-images` 生成了整组目录，可用 `social-pub import-cards <目录> --out posts/<slug>.spec.json` 一键打包

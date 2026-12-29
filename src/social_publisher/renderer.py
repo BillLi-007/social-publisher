@@ -1327,6 +1327,60 @@ def _render_animated_webp(
     return str(out_path)
 
 
+def _render_wiki3d_card_html(card: dict[str, Any], page_label: str, theme_name: str, base_dir: Path) -> str:
+    """Wiki3D 3D 剖面原理拆解卡（3:4 高清 3D 渲染视口 + 中文结构引线标注 + 杂志风要点解析）。"""
+    accent, _ = ACCENT_MAP.get(str(card.get("accent", "blue")).lower(), ACCENT_MAP["blue"])
+    raw_img = Path(str(card.get("_wiki3d_still_path") or card.get("image") or ""))
+    img_path = raw_img if raw_img.is_absolute() else (base_dir / raw_img).resolve()
+    data_uri = _image_to_data_uri(img_path)
+
+    points = card.get("points", [])
+    points_html = "".join(
+        f'<div class="pt-item"><span class="pt-dot"></span><span>{_esc(p)}</span></div>' for p in points
+    )
+    footer_right = str(card.get("footer_right") or "3D 模型开源自 Wiki3D (MIT)")
+
+    return f"""<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8" /><style>
+{_common_css(theme_name)}
+.q-code {{ padding: 6px 18px; border-radius: 14px; background: {accent}; color: #FFFFFF; font-size: 26px; font-weight: 900; white-space: nowrap; }}
+.art-frame {{
+  width: 100%; height: 780px; border-radius: 26px; overflow: hidden;
+  border: 2px solid #E2E8F0; background: #0B1528;
+  box-shadow: 0 14px 32px rgba(15,23,42,0.12); margin-bottom: 20px;
+}}
+.art-frame img {{ width: 100%; height: 100%; object-fit: cover; display: block; }}
+.caption-card {{
+  flex: 1; background: #FFFFFF; border: 2px solid #E2E8F0; border-radius: 24px;
+  padding: 26px 30px; box-shadow: 0 8px 22px rgba(15,23,42,0.045);
+  display: flex; flex-direction: column; justify-content: center; gap: 14px;
+}}
+.cap-summary {{ font-size: 25px; font-weight: 800; color: #0F172A; line-height: 1.45; }}
+.pt-item {{ display: flex; align-items: flex-start; gap: 12px; font-size: 22px; font-weight: 600; color: #334155; line-height: 1.48; }}
+.pt-dot {{ width: 10px; height: 10px; border-radius: 50%; background: {accent}; margin-top: 10px; flex-shrink: 0; }}
+</style></head><body>
+  <div class="canvas">
+    <div class="top-bar">
+      <div>
+        <div class="q-badge"><span class="q-code">{_esc(card.get("badge", "3D 拆解"))}</span><span class="q-range">{_esc(card.get("heading", ""))}</span></div>
+        <div class="q-theme">{_esc(card.get("subtitle", ""))}</div>
+      </div>
+      <div class="page-num">{_esc(page_label)}</div>
+    </div>
+    <div class="art-frame"><img src="{data_uri}" /></div>
+    <div class="caption-card">
+      {f'<div class="cap-summary">{_esc(card.get("summary", ""))}</div>' if card.get("summary") else ''}
+      {points_html}
+    </div>
+    <div class="footer">
+      <div class="footer-left">{_esc(card.get("footer_left", ""))}</div>
+      <div class="footer-right">{_esc(footer_right)}</div>
+    </div>
+  </div>
+</body></html>
+"""
+
+
 TEMPLATE_DISPATCH = {
     "cover": _render_cover_html,
     "timeline": _render_timeline_html,
@@ -1335,6 +1389,7 @@ TEMPLATE_DISPATCH = {
     "list": _render_list_html,
     "echarts": _render_echarts_html,
     "illustration": _render_illustration_html,
+    "wiki3d_card": _render_wiki3d_card_html,
 }
 
 
@@ -1421,6 +1476,102 @@ def inspect_page_layout(page: Any, *, width: int = 1080, height: int = 1440) -> 
     return [item for item in raw if isinstance(item, dict)]
 
 
+def _pre_render_wiki3d_cards(
+    cards: list[dict[str, Any]],
+    *,
+    target_dir: Path,
+    resolve_base: Path,
+    theme_name: str,
+) -> tuple[dict[int, str], dict[int, str]]:
+    """在开启常规图文 Playwright 前预渲染全部 wiki3d_card 静图与 wiki3d_webp 动图，避免嵌套 Sync API 冲突。"""
+    still_map: dict[int, str] = {}
+    webp_map: dict[int, str] = {}
+    has_wiki3d = any(str(c.get("type", "")).lower() in ("wiki3d_card", "wiki3d_webp") for c in cards)
+    if not has_wiki3d:
+        return still_map, webp_map
+
+    import hashlib
+    import json as _json
+
+    from .wiki3d_engine import render_wiki3d_still, render_wiki3d_webp
+
+    default_3d_theme = "swiss_paper" if theme_name in ("swiss_editorial", "editorial_light", "warm_cream") else "dark_lab"
+    cache_dir = (resolve_base / "assets" / "wiki3d_stills").resolve()
+
+    for idx, card in enumerate(cards, start=1):
+        c_type = str(card.get("type", "")).lower()
+        if c_type == "wiki3d_card":
+            topic = str(card.get("topic") or "").strip()
+            if not topic:
+                raise ValueError(f"第 {idx} 页 wiki3d_card 必须指定 topic 字段")
+            w3d_theme = str(card.get("wiki3dTheme") or default_3d_theme)
+            digest = hashlib.sha256(
+                _json.dumps(
+                    {
+                        "topic": topic,
+                        "focus": card.get("focus"),
+                        "timeSec": card.get("timeSec"),
+                        "yawOffset": card.get("yawOffset"),
+                        "pitchOffset": card.get("pitchOffset"),
+                        "zoom": card.get("zoom"),
+                        "callouts": card.get("callouts"),
+                        "labels": card.get("labels"),
+                        "wiki3dTheme": w3d_theme,
+                        "stageBadge": card.get("stageBadge"),
+                        "viewport": "1020x780",
+                    },
+                    sort_keys=True,
+                    ensure_ascii=False,
+                ).encode("utf-8")
+            ).hexdigest()[:10]
+            still_path = cache_dir / f"{topic}-{digest}.png"
+            if not still_path.is_file() or bool(card.get("force", False)):
+                render_wiki3d_still(
+                    topic=topic,
+                    output_png=still_path,
+                    width=1020,
+                    height=780,
+                    focus=str(card.get("focus") or ""),
+                    time_sec=float(card.get("timeSec") or 0.0),
+                    yaw_offset=float(card.get("yawOffset") or 0.0),
+                    pitch_offset=float(card.get("pitchOffset") or 0.0),
+                    zoom=float(card.get("zoom") or 1.0),
+                    callouts=card.get("callouts") if isinstance(card.get("callouts"), list) else None,
+                    labels=card.get("labels") if isinstance(card.get("labels"), dict) else None,
+                    theme=w3d_theme,
+                    badge=str(card.get("stageBadge") or ""),
+                    allow_restricted=bool(card.get("allowRestricted", False)),
+                    wiki3d_dir=card.get("wiki3dDir") or None,
+                )
+            still_map[idx] = str(still_path)
+        elif c_type == "wiki3d_webp":
+            topic = str(card.get("topic") or "").strip()
+            if not topic:
+                raise ValueError(f"第 {idx} 页 wiki3d_webp 必须指定 topic 字段")
+            filename = str(card.get("filename") or f"{idx:02d}-wiki3d.webp")
+            out_webp = target_dir / filename
+            res = render_wiki3d_webp(
+                topic=topic,
+                output_webp=out_webp,
+                duration_sec=float(card.get("durationSec") or 4.5),
+                width=int(card.get("width") or 720),
+                height=int(card.get("height") or 960),
+                fps=int(card.get("fps") or 16),
+                shots=card.get("shots") if isinstance(card.get("shots"), list) else None,
+                focus=str(card.get("focus") or ""),
+                labels=card.get("labels") if isinstance(card.get("labels"), dict) else None,
+                theme=str(card.get("wiki3dTheme") or default_3d_theme),
+                orbit_deg=float(card.get("orbitDeg") if card.get("orbitDeg") is not None else 36.0),
+                initial_model_time=float(card.get("initialModelTime") or 0.0),
+                attribution_text=str(card.get("attributionText") or "3D 模型开源自 Wiki3D (MIT)"),
+                allow_restricted=bool(card.get("allowRestricted", False)),
+                wiki3d_dir=card.get("wiki3dDir") or None,
+            )
+            webp_map[idx] = res.output_path
+
+    return still_map, webp_map
+
+
 def render_cards_from_spec(
     spec: dict[str, Any],
     out_dir: str | Path,
@@ -1429,7 +1580,7 @@ def render_cards_from_spec(
     layout_report: list[dict[str, Any]] | None = None,
     strict_layout: bool = False,
 ) -> list[str]:
-    """根据声明式 spec 字典渲染全部卡片（静图 PNG / ECharts / 插画 / 字幕金句长图 / 动态 WEBP），并自动执行 DOM 布局溢出质检。"""
+    """根据声明式 spec 字典渲染全部卡片（静图 PNG / ECharts / 插画 / Wiki3D 3D拆解卡与动图 / 字幕金句长图 / 动态 WEBP），并自动执行 DOM 布局溢出质检。"""
     cards = spec.get("cards", [])
     if not cards:
         return []
@@ -1441,6 +1592,13 @@ def render_cards_from_spec(
     total = len(cards)
     rendered_paths: list[str] = []
     strict_failures: list[str] = []
+
+    wiki3d_stills, wiki3d_webps = _pre_render_wiki3d_cards(
+        cards,
+        target_dir=target_dir,
+        resolve_base=resolve_base,
+        theme_name=theme_name,
+    )
 
     from playwright.sync_api import sync_playwright
 
@@ -1474,13 +1632,21 @@ def render_cards_from_spec(
                     rendered_paths.append(saved)
                     continue
 
+                if card_type == "wiki3d_webp":
+                    rendered_paths.append(wiki3d_webps[idx])
+                    continue
+
                 builder = TEMPLATE_DISPATCH.get(card_type)
                 if builder is None:
-                    supported = list(TEMPLATE_DISPATCH) + ["subtitle_quote", "animated_webp", "image"]
+                    supported = list(TEMPLATE_DISPATCH) + ["subtitle_quote", "animated_webp", "wiki3d_webp", "image"]
                     raise ValueError(f"第 {idx} 页不支持的卡片类型 '{card_type}'，支持: {supported}")
 
-                page_label = str(card.get("page_label") or f"{idx:02d} / {total:02d}")
-                html_doc = builder(card, page_label, theme_name, resolve_base)
+                card_payload = dict(card)
+                if card_type == "wiki3d_card" and idx in wiki3d_stills:
+                    card_payload["_wiki3d_still_path"] = wiki3d_stills[idx]
+
+                page_label = str(card_payload.get("page_label") or f"{idx:02d} / {total:02d}")
+                html_doc = builder(card_payload, page_label, theme_name, resolve_base)
                 filename = str(card.get("filename") or f"{idx:02d}-{card_type}.png")
                 out_path = target_dir / filename
                 page.set_content(html_doc, wait_until="load")

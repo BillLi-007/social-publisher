@@ -52,6 +52,7 @@ from social_publisher.spec_scaffold import (
     apply_spec_overrides,
     build_spec_from_image_dir,
     build_spec_from_trends,
+    build_spec_from_wiki3d,
     parse_trend_source,
 )
 from social_publisher.topics import normalize_tags, parse_cli_tags
@@ -64,6 +65,20 @@ from social_publisher.video_qa import (
     inspect_video_delivery,
     normalize_video_loudness,
     slice_spec_for_preview,
+)
+from social_publisher.wiki3d_catalog import (
+    get_journey_info,
+    get_topic_info,
+    get_wiki3d_status,
+    list_journeys,
+    search_topics,
+    sync_wiki3d_repo,
+)
+from social_publisher.wiki3d_engine import (
+    VALID_WIKI3D_THEMES,
+    render_wiki3d_clip,
+    render_wiki3d_still,
+    render_wiki3d_webp,
 )
 
 VIDEO_STUDIO_DIR = PROJECT_ROOT / "video-studio"
@@ -140,7 +155,7 @@ def _resolve_images_from_spec(
                 fname = str(card.get("filename") or f"{idx:02d}-subtitle-quote.png")
                 resolved.append(str(target_dir / fname))
             else:
-                ext = "webp" if c_type == "animated_webp" else "png"
+                ext = "webp" if c_type in ("animated_webp", "wiki3d_webp") else "png"
                 fname = str(card.get("filename") or f"{idx:02d}-{c_type}.{ext}")
                 resolved.append(str(target_dir / fname))
         return resolved
@@ -183,7 +198,12 @@ def render_remotion_stills(
     spec = spec_override if spec_override is not None else _load_spec(str(resolved_spec_path))[0]
     # 静图预审默认用 silent 跳过耗时 TTS 合成（若用户显式传了 audio_mode 则尊重用户选择）
     effective_mode = audio_mode_override or "silent"
-    audio_job = prepare_audio_props(spec, resolved_spec_path, audio_mode_override=effective_mode)
+    audio_job = prepare_audio_props(
+        spec,
+        resolved_spec_path,
+        audio_mode_override=effective_mode,
+        composition=composition,
+    )
     manifest_path = audio_job.resolved_props_path.with_name(f"{audio_job.resolved_props_path.stem}_stills.json")
     try:
         props = json.loads(audio_job.resolved_props_path.read_text(encoding="utf-8"))
@@ -272,7 +292,12 @@ def render_remotion_video(
     resolved_spec_path = video_spec_path.resolve()
     spec = spec_override if spec_override is not None else _load_spec(str(resolved_spec_path))[0]
     sliced_spec, preview_meta = slice_spec_for_preview(spec, preview_sec)
-    audio_job = prepare_audio_props(sliced_spec, resolved_spec_path, audio_mode_override=audio_mode_override)
+    audio_job = prepare_audio_props(
+        sliced_spec,
+        resolved_spec_path,
+        audio_mode_override=audio_mode_override,
+        composition=composition,
+    )
     try:
         output_mp4.parent.mkdir(parents=True, exist_ok=True)
         cmd = [
@@ -387,6 +412,7 @@ def _cmd_assets(_args: argparse.Namespace) -> int:
             "auto_editor_installed": bool(shutil.which("auto-editor")),
             "nle_exports": [x for x in VALID_NLE_EXPORTS if x],
         },
+        "wiki3d": get_wiki3d_status(),
     }
     print(json.dumps(payload, ensure_ascii=False, indent=2))
     return 0
@@ -454,6 +480,7 @@ def _cmd_lint(args: argparse.Namespace) -> int:
                     ai_disclosure=ai_disclosure,
                     uses_ai_synthesis=uses_ai,
                     slides=spec.get("slides") or (),
+                    spec=spec,
                 )
             else:
                 has_cards = bool(spec.get("cards"))
@@ -468,6 +495,7 @@ def _cmd_lint(args: argparse.Namespace) -> int:
                     extra_texts=extra_texts,
                     ai_disclosure=ai_disclosure,
                     uses_ai_synthesis=uses_ai,
+                    spec=spec,
                 )
         else:
             if not args.title or not args.images:
@@ -551,6 +579,7 @@ def _run_video_for_platform(
         ai_disclosure=ai_disclosure,
         uses_ai_synthesis=uses_ai,
         slides=spec.get("slides") or (),
+        spec=spec,
     )
     print(
         json.dumps(
@@ -652,6 +681,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
             extra_texts=extra_texts,
             ai_disclosure=ai_disclosure,
             uses_ai_synthesis=uses_ai,
+            spec=spec,
         )
         print(
             json.dumps(
@@ -719,11 +749,42 @@ def _cmd_stitch_cover(args: argparse.Namespace) -> int:
 
 
 def _cmd_init_spec(args: argparse.Namespace) -> int:
-    """从 TrendRadar 热点导出或手工主题一键生成声明式 spec.json 草案。"""
+    """从 TrendRadar 热点导出、Wiki3D 3D 科普主题/路线或手工主题一键生成声明式 spec.json 草案。"""
+    cli_tags = parse_cli_tags(args.tags) if args.tags else []
+    if args.from_wiki3d:
+        spec = build_spec_from_wiki3d(
+            args.from_wiki3d,
+            topic_title=args.topic,
+            mode=args.mode,
+            theme=args.theme,
+            tags=cli_tags,
+            ai_disclosure=args.ai_disclosure,
+            allow_restricted=bool(args.allow_restricted),
+        )
+        out_path = Path(args.out).resolve()
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(spec, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(
+            json.dumps(
+                {
+                    "ok": True,
+                    "source": "wiki3d",
+                    "target": args.from_wiki3d,
+                    "spec": str(out_path),
+                    "mode": args.mode,
+                    "theme": spec.get("theme", args.theme),
+                    "title": spec.get("title", ""),
+                    "tags": spec.get("tags", []),
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+        return 0
+
     items: list[TrendItem] = []
     if args.from_trend:
         items = parse_trend_source(args.from_trend, top_k=int(args.top_k))
-    cli_tags = parse_cli_tags(args.tags) if args.tags else []
     spec = build_spec_from_trends(
         items,
         topic=args.topic,
@@ -751,6 +812,120 @@ def _cmd_init_spec(args: argparse.Namespace) -> int:
         )
     )
     return 0
+
+
+def _cmd_wiki3d(args: argparse.Namespace) -> int:
+    """Wiki3D 外置 3D 科普资产管理、目录检索与独立渲染子命令。"""
+    act = args.wiki3d_action
+    wdir = getattr(args, "wiki3d_dir", "") or None
+
+    if act == "sync":
+        res = sync_wiki3d_repo(wdir, update=bool(args.update), prefer_zip=bool(args.zip))
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return 0
+
+    if act == "search":
+        rows = search_topics(
+            args.query,
+            subject=args.subject,
+            include_restricted=bool(args.include_restricted),
+            limit=int(args.limit),
+            wiki3d_dir=wdir,
+        )
+        print(json.dumps({"ok": True, "count": len(rows), "items": rows}, ensure_ascii=False, indent=2))
+        return 0
+
+    if act == "info":
+        info = get_topic_info(
+            args.topic,
+            allow_restricted=bool(args.allow_restricted),
+            wiki3d_dir=wdir,
+        )
+        print(json.dumps({"ok": True, "topic": info}, ensure_ascii=False, indent=2))
+        return 0
+
+    if act == "journeys":
+        if args.journey_id:
+            jinfo = get_journey_info(
+                args.journey_id,
+                allow_restricted=bool(args.allow_restricted),
+                wiki3d_dir=wdir,
+            )
+            print(json.dumps({"ok": True, "journey": jinfo}, ensure_ascii=False, indent=2))
+            return 0
+        rows = list_journeys(
+            args.query,
+            subject=args.subject,
+            include_restricted=bool(args.include_restricted),
+            limit=int(args.limit),
+            wiki3d_dir=wdir,
+        )
+        print(json.dumps({"ok": True, "count": len(rows), "items": rows}, ensure_ascii=False, indent=2))
+        return 0
+
+    if act == "render-clip":
+        shots = json.loads(args.shots_json) if args.shots_json else None
+        labels = json.loads(args.labels_json) if args.labels_json else None
+        res = render_wiki3d_clip(
+            topic=args.topic,
+            output_mp4=args.out,
+            duration_sec=float(args.duration),
+            aspect_ratio=args.aspect,
+            fps=int(args.fps),
+            shots=shots,
+            focus=args.focus,
+            labels=labels,
+            theme=args.theme,
+            orbit_deg=float(args.orbit),
+            show_phase_badge=bool(args.show_phase_badge),
+            attribution_text=args.attribution,
+            allow_restricted=bool(args.allow_restricted),
+            wiki3d_dir=wdir,
+        )
+        print(json.dumps({"ok": True, **asdict(res)}, ensure_ascii=False, indent=2))
+        return 0
+
+    if act == "render-still":
+        callouts = json.loads(args.callouts_json) if args.callouts_json else None
+        res = render_wiki3d_still(
+            topic=args.topic,
+            output_png=args.out,
+            width=int(args.width),
+            height=int(args.height),
+            focus=args.focus,
+            time_sec=float(args.time),
+            yaw_offset=float(args.yaw),
+            pitch_offset=float(args.pitch),
+            zoom=float(args.zoom),
+            callouts=callouts,
+            theme=args.theme,
+            transparent=bool(args.transparent),
+            badge=args.badge,
+            attribution_text=args.attribution,
+            allow_restricted=bool(args.allow_restricted),
+            wiki3d_dir=wdir,
+        )
+        print(json.dumps({"ok": True, **asdict(res)}, ensure_ascii=False, indent=2))
+        return 0
+
+    if act == "render-webp":
+        res = render_wiki3d_webp(
+            topic=args.topic,
+            output_webp=args.out,
+            duration_sec=float(args.duration),
+            width=int(args.width),
+            height=int(args.height),
+            fps=int(args.fps),
+            focus=args.focus,
+            theme=args.theme,
+            orbit_deg=float(args.orbit),
+            allow_restricted=bool(args.allow_restricted),
+            wiki3d_dir=wdir,
+        )
+        print(json.dumps({"ok": True, **asdict(res)}, ensure_ascii=False, indent=2))
+        return 0
+
+    return 1
 
 
 def _cmd_import_cards(args: argparse.Namespace) -> int:
@@ -1033,10 +1208,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_cov.add_argument("--crop", action="append", default=[])
     p_cov.add_argument("--out", required=True)
 
-    # 9) 上游热榜导入（TrendRadar JSON/MD -> spec.json 骨架）
-    p_init = sub.add_parser("init-spec", help="从 TrendRadar 热点导出或主题词生成声明式 spec.json 草案")
+    # 9) 上游热榜或 Wiki3D 3D 科普导入（TrendRadar / Wiki3D -> spec.json 骨架）
+    p_init = sub.add_parser("init-spec", help="从 TrendRadar 热点导出、Wiki3D 3D 主题/路线或主题词生成 spec.json 草案")
     p_init.add_argument("--from-trend", default="", help="TrendRadar 导出的 JSON 或 Markdown 文件路径")
-    p_init.add_argument("--topic", default="", help="可选：自定义选题标题（覆盖默认热榜首条）")
+    p_init.add_argument("--from-wiki3d", default="", help="Wiki3D 主题 ID（如 lockchamber / jet）或路线（如 journey:hearing）")
+    p_init.add_argument("--allow-restricted", action="store_true", help="显式放行受限 Wiki3D 主题（如 human，CC BY-SA 4.0）")
+    p_init.add_argument("--topic", default="", help="可选：自定义选题标题（覆盖默认标题）")
     p_init.add_argument("--top-k", type=int, default=5, help="最多提取前 K 条热点（默认 5）")
     p_init.add_argument("--mode", choices=("cards", "video"), default="cards", help="草案形态：cards(默认) | video")
     p_init.add_argument("--theme", default="swiss_editorial", help="默认主题（默认 swiss_editorial 瑞士杂志风）")
@@ -1112,6 +1289,77 @@ def build_parser() -> argparse.ArgumentParser:
     p_cmp.add_argument("--max-frames", type=int, default=6, help="自动均匀采样帧数（默认 6）")
     p_cmp.add_argument("--tile-width", type=int, default=360, help="单帧缩略宽度像素（默认 360）")
     p_cmp.add_argument("--no-grid", action="store_true", help="关闭 10%% 百分比坐标网格叠加")
+
+    # 16) Wiki3D 3D 交互科普模型外置缓存、检索与确定性渲染
+    p_w3d = sub.add_parser("wiki3d", help="管理外置 Wiki3D 620+ 开源 3D 科普模型缓存、检索目录与渲染片段/拆解图")
+    p_w3d.add_argument("--dir", dest="wiki3d_dir", default="", help="可选：自定义 Wiki3D 本地目录（默认 ~/.social-publisher/wiki3d）")
+    w3d_sub = p_w3d.add_subparsers(dest="wiki3d_action", required=True)
+
+    p_ws = w3d_sub.add_parser("sync", help="浅克隆或拉取更新 Wiki3D 仓库至 ~/.social-publisher/wiki3d 并建索引")
+    p_ws.add_argument("--update", action="store_true", help="已存在时拉取最新版本")
+    p_ws.add_argument("--zip", action="store_true", help="优先走 HTTPS 归档压缩包同步（国内代理环境更稳更快）")
+
+    p_wq = w3d_sub.add_parser("search", help="按关键词/学科检索 620+ 开源 3D 科普模型")
+    p_wq.add_argument("query", nargs="?", default="", help="检索关键词（支持英文 ID/标题/中文学科名）")
+    p_wq.add_argument("--subject", default="", help="按学科过滤（如 tech / space / physics / 工程 / 航天）")
+    p_wq.add_argument("--limit", type=int, default=20, help="返回条数上限（默认 20）")
+    p_wq.add_argument("--include-restricted", action="store_true", help="包含默认受限主题（如 human）")
+
+    p_wi = w3d_sub.add_parser("info", help="查看单个 Wiki3D 主题的完整部件清单、来源引用与关联路线")
+    p_wi.add_argument("topic", help="主题 ID（如 lockchamber / jet / ear）")
+    p_wi.add_argument("--allow-restricted", action="store_true", help="允许查看受限主题")
+
+    p_wj = w3d_sub.add_parser("journeys", help="浏览或检索 69 条跨学科导览路线（可直接作科普连载脚本大纲）")
+    p_wj.add_argument("query", nargs="?", default="", help="路线搜索关键词")
+    p_wj.add_argument("--id", dest="journey_id", default="", help="查看单条路线完整分站与互动题（如 hearing / flight）")
+    p_wj.add_argument("--subject", default="", help="按学科过滤")
+    p_wj.add_argument("--limit", type=int, default=30, help="返回条数上限（默认 30）")
+    p_wj.add_argument("--include-restricted", action="store_true", help="包含涉及受限主题的路线")
+    p_wj.add_argument("--allow-restricted", action="store_true", help="查看详情时允许受限主题")
+
+    p_wc = w3d_sub.add_parser("render-clip", help="独立渲染一段 Wiki3D 确定性 3D 科普视频 MP4")
+    p_wc.add_argument("topic", help="主题 ID（如 lockchamber / jet）")
+    p_wc.add_argument("--out", required=True, help="输出 MP4 路径")
+    p_wc.add_argument("--duration", type=float, default=6.0, help="视频时长秒数（默认 6.0）")
+    p_wc.add_argument("--aspect", default="9:16", help="画幅比例：9:16 | 3:4 | 16:9 | 1:1（默认 9:16）")
+    p_wc.add_argument("--fps", type=int, default=30, help="帧率（默认 30）")
+    p_wc.add_argument("--focus", default="", help="默认聚焦部件 ID（空为总览）")
+    p_wc.add_argument("--theme", choices=VALID_WIKI3D_THEMES, default="dark_lab", help="背景风格（默认 dark_lab）")
+    p_wc.add_argument("--orbit", type=float, default=24.0, help="默认镜头环绕角度（默认 24°）")
+    p_wc.add_argument("--shots-json", default="", help="可选：JSON 数组自定义多机位 shots")
+    p_wc.add_argument("--labels-json", default="", help="可选：JSON 对象映射部件英文 ID -> 中文标签")
+    p_wc.add_argument("--show-phase-badge", action="store_true", help="启用模型内置阶段状态徽章")
+    p_wc.add_argument("--attribution", default="", help="可选：右下角极淡来源文字")
+    p_wc.add_argument("--allow-restricted", action="store_true")
+
+    p_wst = w3d_sub.add_parser("render-still", help="渲染单张 Wiki3D 高清 3D 剖面静图 PNG（支持透明底与中文标注）")
+    p_wst.add_argument("topic", help="主题 ID")
+    p_wst.add_argument("--out", required=True, help="输出 PNG 路径")
+    p_wst.add_argument("--width", type=int, default=1080)
+    p_wst.add_argument("--height", type=int, default=800)
+    p_wst.add_argument("--focus", default="")
+    p_wst.add_argument("--time", type=float, default=0.0, help="定格模型动画秒数（默认 0）")
+    p_wst.add_argument("--yaw", type=float, default=0.0, help="偏航偏移角度")
+    p_wst.add_argument("--pitch", type=float, default=0.0, help="俯仰偏移角度")
+    p_wst.add_argument("--zoom", type=float, default=1.0, help="缩放倍率")
+    p_wst.add_argument("--callouts-json", default="", help="可选：JSON 数组多点中文标注 [{partId,label,sub}]")
+    p_wst.add_argument("--theme", choices=VALID_WIKI3D_THEMES, default="swiss_paper")
+    p_wst.add_argument("--transparent", action="store_true", help="输出透明背景 PNG")
+    p_wst.add_argument("--badge", default="")
+    p_wst.add_argument("--attribution", default="")
+    p_wst.add_argument("--allow-restricted", action="store_true")
+
+    p_ww = w3d_sub.add_parser("render-webp", help="渲染 3:4 Wiki3D 动态 3D 运转/旋转拆解 WEBP（≤9.5MB，适配小红书图文）")
+    p_ww.add_argument("topic", help="主题 ID")
+    p_ww.add_argument("--out", required=True, help="输出 WEBP 路径")
+    p_ww.add_argument("--duration", type=float, default=4.5)
+    p_ww.add_argument("--width", type=int, default=720)
+    p_ww.add_argument("--height", type=int, default=960)
+    p_ww.add_argument("--fps", type=int, default=16)
+    p_ww.add_argument("--focus", default="")
+    p_ww.add_argument("--theme", choices=VALID_WIKI3D_THEMES, default="dark_lab")
+    p_ww.add_argument("--orbit", type=float, default=36.0)
+    p_ww.add_argument("--allow-restricted", action="store_true")
 
     return parser
 
@@ -1216,6 +1464,8 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_analyze_video(args)
     if args.cmd == "compare-video":
         return _cmd_compare_video(args)
+    if args.cmd == "wiki3d":
+        return _cmd_wiki3d(args)
     return 1
 
 

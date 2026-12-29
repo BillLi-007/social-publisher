@@ -1,0 +1,98 @@
+{
+  "theme": "swiss_editorial",
+  "title": "3D切开涡扇发动机！80%推力不靠喷火",
+  "content": "坐民航客机时看机翼下那台巨大的发动机，很多人以为推力全靠尾部猛烈喷火。其实把高涵道涡扇发动机 3D 剖开后，真相恰好相反：\n\n▫️图2｜整体剖面：前端巨大风扇把进气一分为二，分为外涵道冷气流与核心机热气流\n▫️图3｜风扇与压气机：外涵道冷空气绕过燃烧室直接向后加速排出，贡献客机约 75%-80% 推力\n▫️图4｜燃烧室与涡轮：环形橙色燃烧室喷出高温燃气推动尾部涡轮，再经同心套轴反过来带动前风扇\n▫️图5｜3D 动态旋转拆解：直观感受整台发动机的多层叶片协同运转\n\n注：3D 模型开源自 Wiki3D（MIT），为教学示意剖面（转速已放慢便于观察），空气动力学口径参考 NASA Glenn 研究中心科普资料。",
+  "tags": ["3D科普", "航空航天", "涡扇发动机", "机械原理", "硬核科普", "涨知识"],
+  "ai_disclosure": "none",
+  "platforms": {
+    "douyin": {
+      "title": "3D剖开客机涡扇发动机！为什么80%推力其实并不靠尾部喷火？",
+      "tags": ["3D科普", "航空航天", "机械原理", "硬核科普"]
+    }
+  },
+  "cards": [
+    {
+      "type": "cover",
+      "badge": "3D 航空拆解 · WIKI3D",
+      "title_line1": "切开涡扇发动机",
+      "title_line2": "80%推力竟不靠喷火",
+      "subtitle": "3D 剖面逐层看懂客机安静又省油的秘密 · 建议收藏",
+      "footer_left": "航空动力科普图解",
+      "footer_right": "Wiki3D (MIT)"
+    },
+    {
+      "type": "wiki3d_card",
+      "badge": "01 总览",
+      "heading": "五大核心功能段空间布局",
+      "subtitle": "空气从左向右穿过：风扇 → 压气机 → 燃烧室 → 涡轮 → 尾喷管",
+      "topic": "jet",
+      "focus": "",
+      "timeSec": 1.5,
+      "yawOffset": -10,
+      "wiki3dTheme": "swiss_paper",
+      "callouts": [
+        { "partId": "fan", "label": "前级大风扇", "sub": "分流外涵道冷空气" },
+        { "partId": "combustor", "label": "环形燃烧室", "sub": "高压燃油持续燃烧" },
+        { "partId": "nozzle", "label": "核心尾喷管", "sub": "加速高温燃气喷出" }
+      ],
+      "summary": "大涵道比设计的核心思路：把一小股极高速燃气，转化为一大股中低速冷空气。",
+      "points": [
+        "青色外涵道通道包裹核心机，推开巨量空气，推进效率高且噪音低得多",
+        "核心机只占中心一小部分，主要任务是产生高温高压燃气去驱动涡轮"
+      ],
+      "footer_left": "口径参考：NASA Glenn 航空科普",
+      "footer_right": "3D 模型开源自 Wiki3D (MIT)"
+    },
+    {
+      "type": "wiki3d_card",
+      "badge": "02 前段",
+      "heading": "风扇与多级轴流压气机",
+      "subtitle": "为什么越往燃烧室走，银色叶片反而越来越短？",
+      "topic": "jet",
+      "focus": "compressor",
+      "timeSec": 2.4,
+      "wiki3dTheme": "swiss_paper",
+      "callouts": [
+        { "partId": "compressor", "label": "逐级增压叶片", "sub": "转子加速 + 静子扩压" }
+      ],
+      "summary": "进入核心机的空气需要被层层压缩变密，燃烧效率才会成倍提升。",
+      "points": [
+        "每一级都由旋转动叶和静止导叶配对：先给空气动能，再减速转化为静压",
+        "越靠近燃烧室空气密度越高，同等质量流量只需更窄通道，所以叶片逐级变短"
+      ],
+      "footer_left": "结构位置：核心机进气增压段",
+      "footer_right": "3D 模型开源自 Wiki3D (MIT)"
+    },
+    {
+      "type": "wiki3d_card",
+      "badge": "03 后段",
+      "heading": "燃烧室、双轴涡轮与尾喷管",
+      "subtitle": "发动机前端那么重的风扇，到底是谁在后面拽着它转？",
+      "topic": "jet",
+      "focus": "turbine",
+      "timeSec": 3.2,
+      "wiki3dTheme": "swiss_paper",
+      "callouts": [
+        { "partId": "combustor", "label": "橙色燃烧室", "sub": "释放热能膨胀做功" },
+        { "partId": "turbine", "label": "双轴动力涡轮", "sub": "同心套轴分速传动" }
+      ],
+      "summary": "高温燃气吹动尾部涡轮，通过嵌套在中心的同心双轴把机械功传回前端。",
+      "points": [
+        "前排高压涡轮负责带动后半段压气机，后排低压涡轮经内轴驱动前端大风扇",
+        "内外双轴彼此独立旋转，让大风扇和高压压气机各自停在最舒服的转速区间"
+      ],
+      "footer_left": "结构位置：核心机做功与排气段",
+      "footer_right": "3D 模型开源自 Wiki3D (MIT)"
+    },
+    {
+      "type": "wiki3d_webp",
+      "filename": "05-jet-3d-motion.webp",
+      "topic": "jet",
+      "durationSec": 4.2,
+      "fps": 14,
+      "orbitDeg": 32,
+      "wiki3dTheme": "dark_lab",
+      "attributionText": "3D 模型开源自 Wiki3D (MIT)"
+    }
+  ]
+}

@@ -558,10 +558,16 @@ export interface VideoSlide {
   accentMask2?: string;
   accentMask2Src?: string;
   accentMask2Url?: string;
+  /** 第 3 拍第三独立物体显色透明 PNG 层（如红枫/大殿/右岸灯笼/晚霞等逐物点亮） */
+  accentMask3?: string;
+  accentMask3Src?: string;
+  accentMask3Url?: string;
   /** 第 1 拍局部显色触发时刻（秒，默认 0.34） */
   beat1Sec?: number;
   /** 第 2 拍次级显色触发时刻（秒，默认 0.76） */
   beat2Sec?: number;
+  /** 第 3 拍第三物体显色触发时刻（秒，可选） */
+  beat3Sec?: number;
   /** 第 3 拍全彩弧光漫延触发时刻（秒，默认 1.20） */
   fullBloomAtSec?: number;
   /** 全彩弧光扩张时长（秒，默认 0.62） */
@@ -579,6 +585,8 @@ export interface VideoSlide {
   showArcAccent?: boolean;
   /** 是否作为结尾大字定格尾幕（默认 false） */
   isOutro?: boolean;
+  /** 全彩完全点亮后的亮度增益（默认 1.08，夜景/深林可温和提升至 1.12~1.18 确保明亮通透） */
+  litBrightness?: number;
   /** 背景图裁切焦点（如 "50% 42%"） */
   objectPosition?: string;
 

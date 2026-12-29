@@ -90,6 +90,13 @@ _IGNORED_SPEC_KEYS: frozenset[str] = frozenset(
         "command",
         "aspectRatio",
         "_analysis_meta",
+        "_wiki3d_meta",
+        "topic",
+        "focus",
+        "partId",
+        "wiki3dDir",
+        "wiki3dTheme",
+        "allowRestricted",
     }
 )
 
@@ -307,11 +314,15 @@ def spec_uses_ai_synthesis(spec: dict[str, Any]) -> bool:
         for slide in slides:
             if not isinstance(slide, dict):
                 continue
-            if slide.get("videoGen"):
+            top_vg = slide.get("videoGen")
+            if isinstance(top_vg, dict) and str(top_vg.get("provider") or "").strip().lower() != "wiki3d":
                 return True
             sub_clips = slide.get("clips")
             if isinstance(sub_clips, list) and any(
-                isinstance(c, dict) and c.get("videoGen") for c in sub_clips
+                isinstance(c, dict)
+                and isinstance(c.get("videoGen"), dict)
+                and str(c["videoGen"].get("provider") or "").strip().lower() != "wiki3d"
+                for c in sub_clips
             ):
                 return True
             if slide.get("narration") or slide.get("beats"):

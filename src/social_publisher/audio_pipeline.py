@@ -658,11 +658,25 @@ def _stage_video_ref(
     return str(dst)
 
 
+def _aspect_ratio_from_composition(composition: str) -> str:
+    """按 Remotion composition 名称推断默认视频画幅，便于 wiki3d 一稿多发自动匹配 3:4 / 9:16 / 16:9。"""
+    comp = str(composition or "").strip().lower()
+    if "34" in comp:
+        return "3:4"
+    if "169" in comp or "landscape" in comp:
+        return "16:9"
+    if "916" in comp:
+        return "9:16"
+    return "9:16"
+
+
 def _resolve_slide_media(
     slides: list[dict[str, Any]],
     spec_dir: Path,
     temp_dir: Path,
     job_id: str,
+    *,
+    composition: str = "",
 ) -> list[str]:
     """解析并暂存视频分镜中的单图、2.5D 多层素材（背景/人物/前景）及多格漫画分格图。"""
     ctx = _MediaStageContext(spec_dir=spec_dir, temp_dir=temp_dir, job_id=job_id)
@@ -673,6 +687,7 @@ def _resolve_slide_media(
         _ImageFieldMapping("fgImage", "fgImageSrc", "fgImageUrl", "fg", "前景层"),
         _ImageFieldMapping("accentMask1", "accentMask1Src", "accentMask1Url", "mask1", "局部显色主层"),
         _ImageFieldMapping("accentMask2", "accentMask2Src", "accentMask2Url", "mask2", "局部显色次层"),
+        _ImageFieldMapping("accentMask3", "accentMask3Src", "accentMask3Url", "mask3", "局部显色第三层"),
     )
     panel_mapping = _ImageFieldMapping("image", "imageSrc", "imageUrl", "panel", "分格插画")
     staged: list[str] = []
@@ -741,12 +756,19 @@ def _resolve_slide_media(
                         staged.append(saved)
 
         # 2.8 解析路线 A（video_clip）视频片段：支持单段及 clips[] 子片段级 videoGen + 尾帧自动接续
+        default_ratio = _aspect_ratio_from_composition(composition)
         video_gen_cfg = slide.get("videoGen")
         if isinstance(video_gen_cfg, dict) and not slide.get("video") and not slide.get("clips"):
             merged_top_cfg = dict(video_gen_cfg)
             for shared_key in ("characterLock", "characterSheet", "stylePreset"):
                 if not merged_top_cfg.get(shared_key) and slide.get(shared_key):
                     merged_top_cfg[shared_key] = slide[shared_key]
+            # Wiki3D 确定性镜头：未显式指定画幅或时长时，自动继承当前平台画幅与口播对齐时长
+            if str(merged_top_cfg.get("provider") or "").strip().lower() == "wiki3d":
+                if not merged_top_cfg.get("aspectRatio") and not (merged_top_cfg.get("width") and merged_top_cfg.get("height")):
+                    merged_top_cfg["aspectRatio"] = default_ratio
+                if not merged_top_cfg.get("durationSec") and slide.get("durationSec"):
+                    merged_top_cfg["durationSec"] = round(float(slide["durationSec"]), 2)
             gen_path = ensure_generated_clip(merged_top_cfg, spec_dir, f"slide-{idx + 1:02d}")
             slide["video"] = str(gen_path)
 
@@ -756,7 +778,7 @@ def _resolve_slide_media(
 
         sub_clips = slide.get("clips")
         if isinstance(sub_clips, list):
-            # 收集顶层可跨段继承的一致性字段（确保同一角色锁在多段间逐字复用）
+            # 收集顶层可跨段继承的一致性字段（确保同一角色锁或 Wiki3D 主题在多段间复用）
             inherited_defaults: dict[str, Any] = {}
             if isinstance(video_gen_cfg, dict):
                 for k in (
@@ -770,6 +792,12 @@ def _resolve_slide_media(
                     "baseUrl",
                     "apiKeyEnv",
                     "command",
+                    "topic",
+                    "theme",
+                    "labels",
+                    "fps",
+                    "allowRestricted",
+                    "wiki3dDir",
                 ):
                     if video_gen_cfg.get(k):
                         inherited_defaults[k] = video_gen_cfg[k]
@@ -784,6 +812,11 @@ def _resolve_slide_media(
                 sub_gen = sub.get("videoGen")
                 if isinstance(sub_gen, dict) and not sub.get("video"):
                     merged_sub_cfg = {**inherited_defaults, **sub_gen}
+                    if str(merged_sub_cfg.get("provider") or "").strip().lower() == "wiki3d":
+                        if not merged_sub_cfg.get("aspectRatio") and not (
+                            merged_sub_cfg.get("width") and merged_sub_cfg.get("height")
+                        ):
+                            merged_sub_cfg["aspectRatio"] = default_ratio
                     # 开启 chainFromPrevTail 时，自动抽取上一段清晰末帧作为当前段首帧（纯 ASCII 名）
                     if bool(sub.get("chainFromPrevTail") or merged_sub_cfg.get("chainFromPrevTail")):
                         if not merged_sub_cfg.get("image") and prev_clip_local_path and prev_clip_local_path.is_file():
@@ -865,6 +898,7 @@ def prepare_audio_props(
     spec_path: Path,
     *,
     audio_mode_override: str = "",
+    composition: str = "",
 ) -> PreparedAudioJob:
     """根据 spec.json 的 audio 与插画配置生成 AI 口播、对齐画面时长并暂存插画/BGM，输出给 Remotion 的 props JSON。"""
     resolved = copy.deepcopy(spec)
@@ -879,7 +913,6 @@ def prepare_audio_props(
     props_path = temp_audio_dir / "resolved.props.json"
 
     slides: list[dict[str, Any]] = resolved.get("slides") or []
-    image_clips = _resolve_slide_media(slides, spec_path.parent, temp_audio_dir, job_id)
     voice = str(audio_cfg.get("voice") or DEFAULT_VOICE)
     rate = str(audio_cfg.get("rate") or DEFAULT_RATE)
     pitch = str(audio_cfg.get("pitch") or "+0Hz")
@@ -1009,6 +1042,15 @@ def prepare_audio_props(
                 )
             else:
                 slide.pop("captionCues", None)
+
+    # 1.5 在口播精确时长确定后再解析与生成视频/插画素材（使 Wiki3D 确定性镜头可按口播时长严丝合缝渲染）
+    image_clips = _resolve_slide_media(
+        slides,
+        spec_path.parent,
+        temp_audio_dir,
+        job_id,
+        composition=composition,
+    )
 
     # 2. 解析动作点位 SFX 音效轨（silent 模式下保持纯静音，其余模式自动支持内置/自定义 SFX 混音）
     auto_sfx = bool(audio_cfg.get("autoSfx", False))

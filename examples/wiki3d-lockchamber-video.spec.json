@@ -1,0 +1,117 @@
+{
+  "mode": "video",
+  "theme": "cyber_tech",
+  "footerLeft": "WIKI3D 3D 科普拆解",
+  "title": "船闸不靠吊车，怎么把万吨货轮抬上山？",
+  "content": "很多人坐船过三峡或巴拿马运河时都好奇：那么重的万吨货轮，没有巨型起重机，是怎么一步步爬上高处水面的？\n\n用 3D 剖面模型拆开看，答案其实很巧妙：\n▫️第一步：下游人字闸门打开，船开进闸室后落锁关门\n▫️第二步：打开地下输水暗管阀门，上游高处的水靠重力倒灌进闸室\n▫️第三步：船体吃水深度全程不变，纯靠水位浮力把船稳稳托高\n▫️第四步：两侧水位完全齐平、水压抵消后，上游闸门才会轻松打开\n\n3D 科普模型开源自 Wiki3D（MIT），原理参考美国陆军工程兵团通航船闸手册整理。你还想用 3D 切开看什么硬核工程结构？评论区点题。",
+  "tags": ["3D科普", "硬核科普", "工程原理", "机械结构", "涨知识"],
+  "ai_disclosure": "ai_assisted",
+  "audio": {
+    "mode": "full",
+    "bgm": "tech-pulse.mp3",
+    "captionStyle": "karaoke",
+    "autoSfx": true,
+    "normalizeLoudness": true
+  },
+  "platforms": {
+    "xhs": {
+      "composition": "XhsDeck34",
+      "tags": ["3D科普", "硬核科普", "工程原理", "机械结构", "涨知识"]
+    },
+    "douyin": {
+      "title": "不靠吊车和电机！3D切开船闸，看它怎么靠水压把货轮抬上高处",
+      "composition": "XhsDeck916",
+      "tags": ["3D科普", "工程原理", "机械结构", "硬核科普"]
+    }
+  },
+  "slides": [
+    {
+      "kind": "cover",
+      "tag": "3D 工程拆解 · 船闸原理",
+      "title": "万吨货轮怎么爬上山？",
+      "subtitle": "不用吊车也不靠电机 · 3D 透视船闸抬船全过程",
+      "badge": "Wiki3D 开源建模",
+      "narration": "几万吨重的货轮，不用吊车也不用电梯，怎么才能顺着运河爬上高处水面？切开船闸看一眼就明白。"
+    },
+    {
+      "kind": "video_clip",
+      "clipLayout": "full",
+      "tag": "3D 实时剖面 · 水位与阀门",
+      "title": "连通器与等水压开闸",
+      "subtitle": "地下暗管注水抬升，两侧水位齐平才可轻松开闸",
+      "videoGen": {
+        "provider": "wiki3d",
+        "topic": "lockchamber",
+        "theme": "dark_lab",
+        "showPhaseBadge": true,
+        "phaseLabels": [
+          "低水位 · 双门紧闭",
+          "蓄水抬升 · 暗管注水",
+          "高水位 · 两侧齐平",
+          "泄水下降 · 暗管排水",
+          "下游人字闸门开启",
+          "下游闸门正在开启",
+          "下游闸门正在关闭",
+          "上游人字闸门开启",
+          "上游闸门正在开启",
+          "上游闸门正在关闭"
+        ],
+        "shots": [
+          {
+            "weight": 1.4,
+            "focus": "",
+            "timeStart": 0.4,
+            "timeScale": 1.0,
+            "orbitDeg": 24,
+            "badge": "01 · 货轮进入下游低水位闸室"
+          },
+          {
+            "weight": 2.2,
+            "focus": "water",
+            "timeStart": 2.0,
+            "timeScale": 0.9,
+            "orbitDeg": 16,
+            "callout": {
+              "partId": "water",
+              "label": "地下输水暗管",
+              "sub": "靠重力引上游水注入闸室"
+            }
+          },
+          {
+            "weight": 2.0,
+            "focus": "vessel",
+            "timeStart": 4.2,
+            "timeScale": 0.75,
+            "orbitDeg": 14,
+            "callout": {
+              "partId": "vessel",
+              "label": "船体吃水线不变",
+              "sub": "纯靠水的浮力把货轮托高"
+            }
+          },
+          {
+            "weight": 2.0,
+            "focus": "gates",
+            "timeStart": 5.5,
+            "timeScale": 0.85,
+            "orbitDeg": 16,
+            "callout": {
+              "partId": "gates",
+              "label": "V 型人字闸门",
+              "sub": "两侧水位齐平才可轻松推开"
+            }
+          }
+        ]
+      },
+      "narration": "货轮先开进低水位闸室，两端闸门紧闭。接着打开地下输水暗管，上游高处的水顺着重力涌进闸室。注意看船底，吃水深度其实全程没变，货轮完全是被上涨的水面稳稳浮起来的。直到闸室水位和上游完全齐平、水压差消失，V型人字闸门才会轻松打开，放货轮继续上行。"
+    },
+    {
+      "kind": "outro",
+      "tag": "原理收官",
+      "title": "看图不如 3D 转两圈",
+      "subtitle": "3D 模型开源自 Wiki3D (MIT)",
+      "cta": "下期想拆涡扇发动机还是机械手表？评论区告诉我",
+      "narration": "整套结构没用一台大功率起升机，只靠水压和连通器就搞定了万吨举升。3D模型开源自Wiki3D，下期你想拆涡扇发动机还是机械手表？评论区告诉我。"
+    }
+  ]
+}

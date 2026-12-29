@@ -265,6 +265,108 @@ def _run_common_text_compliance(
     }
 
 
+def lint_wiki3d_usage(
+    spec: dict[str, Any] | None,
+    *,
+    title: str,
+    content: str,
+    extra_texts: Sequence[tuple[str, str]] = (),
+) -> tuple[list[str], list[str]]:
+    """校验 spec.json 中的 Wiki3D 3D 模型引用：拦截未授权受限主题、核验部件 ID 与开源来源署名。"""
+    if not isinstance(spec, dict):
+        return [], []
+
+    usages: list[tuple[str, dict[str, Any]]] = []
+    for idx, slide in enumerate(spec.get("slides") or (), start=1):
+        if not isinstance(slide, dict):
+            continue
+        top_vg = slide.get("videoGen")
+        if isinstance(top_vg, dict) and str(top_vg.get("provider") or "").strip().lower() == "wiki3d":
+            usages.append((f"第 {idx} 镜", top_vg))
+        for c_idx, sub in enumerate(slide.get("clips") or (), start=1):
+            if not isinstance(sub, dict):
+                continue
+            sub_vg = sub.get("videoGen")
+            if isinstance(sub_vg, dict):
+                eff_prov = str(sub_vg.get("provider") or (top_vg.get("provider") if isinstance(top_vg, dict) else "") or "").strip().lower()
+                if eff_prov == "wiki3d":
+                    merged = {**(top_vg if isinstance(top_vg, dict) else {}), **sub_vg}
+                    usages.append((f"第 {idx} 镜第 {c_idx} 段", merged))
+
+    for idx, card in enumerate(spec.get("cards") or (), start=1):
+        if not isinstance(card, dict):
+            continue
+        c_type = str(card.get("type") or "").strip().lower()
+        if c_type in ("wiki3d_card", "wiki3d_webp"):
+            usages.append((f"第 {idx} 张图卡({c_type})", card))
+
+    if not usages:
+        return [], []
+
+    from social_publisher.wiki3d_catalog import RESTRICTED_TOPICS, is_wiki3d_ready, load_catalog
+
+    errors: list[str] = []
+    warnings: list[str] = []
+    catalog = load_catalog() if is_wiki3d_ready() else None
+    topics_map = (catalog.get("topics") or {}) if isinstance(catalog, dict) else {}
+
+    for label, cfg in usages:
+        tid = str(cfg.get("topic") or "").strip().lower()
+        if not tid:
+            errors.append(f"[wiki3d_missing_topic] {label} 使用了 Wiki3D 但未配置 topic")
+            continue
+
+        if tid in RESTRICTED_TOPICS:
+            if not bool(cfg.get("allowRestricted", False)):
+                errors.append(
+                    f"[wiki3d_restricted_topic] {label} 引用了受限主题 '{tid}'（{RESTRICTED_TOPICS[tid]}），"
+                    "默认阻断以规避 CC BY-SA 4.0 与医疗画面限流风险"
+                )
+            else:
+                warnings.append(
+                    f"[wiki3d_restricted_notice] {label} 显式启用了受限主题 '{tid}'，请务必保留 BodyParts3D / HuBMAP / Z-Anatomy 完整署名并核验平台医疗审核资质"
+                )
+            continue
+
+        if topics_map:
+            tinfo = topics_map.get(tid)
+            if not isinstance(tinfo, dict):
+                errors.append(f"[wiki3d_unknown_topic] {label} 引用的 Wiki3D 主题 '{tid}' 不存在，请运行 social-pub wiki3d search 核对")
+                continue
+            valid_parts = {str(p.get("id")) for p in (tinfo.get("parts") or [])}
+            # 核验顶层 focus、shots[].focus 以及 callouts[].partId
+            check_parts: list[tuple[str, str]] = []
+            top_focus = str(cfg.get("focus") or "").strip()
+            if top_focus:
+                check_parts.append(("focus", top_focus))
+            for s_idx, shot in enumerate(cfg.get("shots") or (), start=1):
+                if not isinstance(shot, dict):
+                    continue
+                sf = str(shot.get("focus") or "").strip()
+                if sf:
+                    check_parts.append((f"shots[{s_idx}].focus", sf))
+                co = shot.get("callout")
+                if isinstance(co, dict) and co.get("partId"):
+                    check_parts.append((f"shots[{s_idx}].callout.partId", str(co["partId"]).strip()))
+            for co_idx, co in enumerate(cfg.get("callouts") or (), start=1):
+                if isinstance(co, dict) and co.get("partId"):
+                    check_parts.append((f"callouts[{co_idx}].partId", str(co["partId"]).strip()))
+            for field_name, pid in check_parts:
+                if pid and pid not in valid_parts:
+                    warnings.append(
+                        f"[wiki3d_unknown_part] {label} 的 {field_name}='{pid}' 不在主题 '{tid}' 部件清单中（可选：{sorted(valid_parts)[:8]}）"
+                    )
+
+    # 校验来源署名提示（MIT / CC BY 4.0 推荐在正文或片尾注明 Wiki3D）
+    combined_corpus = "\n".join([title, content, *(txt for _, txt in extra_texts)]).lower()
+    if "wiki3d" not in combined_corpus:
+        warnings.append(
+            "[wiki3d_attribution_tip] 检测到内容使用了 Wiki3D 开源 3D 模型，建议在正文或片尾注明“3D 模型开源自 Wiki3D”，遵守 MIT / CC BY 4.0 署名规范"
+        )
+
+    return errors, warnings
+
+
 def run_lint(
     title: str,
     content: str,
@@ -277,8 +379,9 @@ def run_lint(
     ai_disclosure: str = "",
     uses_ai_synthesis: bool = False,
     check_rate_limit: bool = True,
+    spec: dict[str, Any] | None = None,
 ) -> LintReport:
-    """执行多平台图文全量合规预检（字数 + 标签 + 分层风险词 + AI 声明 + 媒体规格 + 频控）。"""
+    """执行多平台图文全量合规预检（字数 + 标签 + 分层风险词 + AI 声明 + Wiki3D 协议核验 + 媒体规格 + 频控）。"""
     max_img = platform_spec.max_images if platform_spec else MAX_IMAGES
     allow_anim_webp = platform_spec.supports_animated_webp if platform_spec else True
     max_img_bytes = platform_spec.max_image_bytes if platform_spec else DEFAULT_MAX_IMAGE_BYTES
@@ -296,6 +399,10 @@ def run_lint(
     p_name = common["platform"]
     errors: list[str] = common["errors"]
     warnings: list[str] = common["warnings"]
+
+    w3d_errs, w3d_warns = lint_wiki3d_usage(spec, title=title, content=content, extra_texts=extra_texts)
+    errors.extend(w3d_errs)
+    warnings.extend(w3d_warns)
 
     if not images:
         errors.append("至少需要 1 张图片")
@@ -350,6 +457,10 @@ def lint_video_gen_configs(slides: Sequence[dict[str, Any]]) -> list[str]:
         top_sheet = str(slide.get("characterSheet") or "").strip()
 
         def _check_one(vg: dict[str, Any], label: str) -> None:
+            provider = str(vg.get("provider") or "").strip().lower()
+            # Wiki3D 为本地确定性 Three.js 代码渲染，不受 AI 视频模型空洞词/10秒上限约束
+            if provider == "wiki3d":
+                return
             prompt = str(vg.get("prompt") or "").strip()
             for hit in detect_vague_video_prompt_terms(prompt):
                 warnings.append(
@@ -359,7 +470,6 @@ def lint_video_gen_configs(slides: Sequence[dict[str, Any]]) -> list[str]:
             if dur is not None:
                 try:
                     dur_val = float(dur)
-                    provider = str(vg.get("provider") or "").strip().lower()
                     model = str(vg.get("model") or "").strip().lower()
                     soft_cap = 15.0 if (provider == "gemini" and not model.startswith("veo")) else 10.0
                     if dur_val > soft_cap:
@@ -389,10 +499,12 @@ def lint_video_gen_configs(slides: Sequence[dict[str, Any]]) -> list[str]:
                     has_chain = True
                 sub_vg = sub.get("videoGen")
                 if isinstance(sub_vg, dict):
-                    gen_sub_count += 1
+                    sub_prov = str(sub_vg.get("provider") or (top_vg.get("provider") if isinstance(top_vg, dict) else "") or "").strip().lower()
+                    if sub_prov != "wiki3d":
+                        gen_sub_count += 1
                     if sub_vg.get("characterLock") or sub_vg.get("characterSheet"):
                         has_any_lock = True
-                    _check_one(sub_vg, f"第 {s_idx} 镜第 {c_idx} 段")
+                    _check_one({**(top_vg if isinstance(top_vg, dict) else {}), **sub_vg}, f"第 {s_idx} 镜第 {c_idx} 段")
             if gen_sub_count >= 2 and not has_any_lock and not has_chain:
                 warnings.append(
                     f"[video_gen_consistency_tip] 第 {s_idx} 镜包含 {gen_sub_count} 段连续 AI 生成子片段，建议在顶层配置 characterLock/characterSheet 或开启 chainFromPrevTail: true 防止跨段角色漂移"
@@ -414,8 +526,9 @@ def run_video_lint(
     uses_ai_synthesis: bool = False,
     check_rate_limit: bool = True,
     slides: Sequence[dict[str, Any]] = (),
+    spec: dict[str, Any] | None = None,
 ) -> LintReport:
-    """执行多平台视频笔记（MP4/MOV）全量合规预检（含分镜字幕/口播扫描、videoGen 提示词质检与视频流规格校验）。"""
+    """执行多平台视频笔记（MP4/MOV）全量合规预检（含分镜字幕/口播扫描、videoGen 提示词质检、Wiki3D 协议核验与视频流规格校验）。"""
     max_vid_bytes = platform_spec.max_video_bytes if platform_spec else DEFAULT_MAX_VIDEO_BYTES
     max_vid_dur = platform_spec.max_video_duration_sec if platform_spec else WARN_VIDEO_DURATION_SEC
     max_img_bytes = platform_spec.max_image_bytes if platform_spec else DEFAULT_MAX_IMAGE_BYTES
@@ -435,6 +548,14 @@ def run_video_lint(
     warnings: list[str] = common["warnings"]
     if slides:
         warnings.extend(lint_video_gen_configs(slides))
+    w3d_errs, w3d_warns = lint_wiki3d_usage(
+        spec if spec is not None else ({"slides": list(slides)} if slides else None),
+        title=title,
+        content=content,
+        extra_texts=extra_texts,
+    )
+    errors.extend(w3d_errs)
+    warnings.extend(w3d_warns)
 
     if not video_path:
         errors.append("视频文件路径不能为空")

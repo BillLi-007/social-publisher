@@ -248,7 +248,52 @@ AI 只需检索核验事实并产出 1 份 `spec.json`，交给 `social-pub run 
 }
 ```
 
-### 9. `image` — 混排已有图片
+### 9. `wiki3d_card` / `wiki3d_webp` — Wiki3D 开源 3D 交互科普拆解卡与旋转动图
+
+基于外置缓存 `~/.social-publisher/wiki3d`（运行 `social-pub wiki3d sync` 一键同步，收录 622 个 MIT 程序化 Three.js 3D 科普模型，默认屏蔽 CC BY-SA 4.0 受限主题 `human`），零视频模型费用直出 3:4 高清 3D 剖面图卡与动态旋转拆解图：
+
+- `wiki3d_card`（3:4 静态拆解图卡，自动适配 `swiss_paper` / `dark_lab` 底色并通过 DOM 溢出质检）：
+
+```json
+{
+  "type": "wiki3d_card",
+  "badge": "3D 拆解",
+  "heading": "涡扇发动机剖面总览",
+  "subtitle": "为什么大涵道涡扇 80% 推力并不靠核心喷火？",
+  "topic": "jet",
+  "focus": "",
+  "timeSec": 1.2,
+  "yawOffset": -12,
+  "wiki3dTheme": "swiss_paper",
+  "callouts": [
+    { "partId": "fan", "label": "前风扇", "sub": "推动大量外涵道冷空气" },
+    { "partId": "combustor", "label": "燃烧室", "sub": "高压燃油持续燃烧做功" }
+  ],
+  "summary": "外涵道冷空气流量巨大，才是客机安静又省油的核心秘密。",
+  "points": [
+    "前风扇把进气分成外涵道冷气流与内涵道核心机两路",
+    "高温燃气先驱动尾部涡轮，再经同心轴反带前风扇高速旋转"
+  ],
+  "footer_left": "参考口径：NASA Glenn 科普资料",
+  "footer_right": "3D 模型开源自 Wiki3D (MIT)"
+}
+```
+
+- `wiki3d_webp`（3:4 3D 运转/旋转动态图，自动控体 ≤ 9.5MB，适配小红书图文通道；发抖音时适配器自动提取静帧兜底）：
+
+```json
+{
+  "type": "wiki3d_webp",
+  "topic": "jet",
+  "durationSec": 4.5,
+  "fps": 16,
+  "orbitDeg": 36,
+  "wiki3dTheme": "dark_lab",
+  "attributionText": "3D 模型开源自 Wiki3D (MIT)"
+}
+```
+
+### 10. `image` — 混排已有图片
 
 ```json
 { "type": "image", "path": "path/to/existing-screenshot.png" }
@@ -497,6 +542,7 @@ AI 只需检索核验事实并产出 1 份 `spec.json`，交给 `social-pub run 
   - `provider: "gemini"`：调用官方 `google-genai` SDK（默认最新 **`gemini-omni-1.2-flash`** Interactions API，支持 3~15 秒、`360p`/`720p`/`1080p`/`4k`、`9:16`/`16:9` 以及首帧 `image` + 角色三视图设定卡 `characterSheet` + `referenceImages` 多图参考；若填 `veo-3.1-generate-001` 等 `veo-*` 模型自动切至 `models.generate_videos`；读取 `GEMINI_API_KEY`）
   - `provider: "openai_compat"`：调用自定义 HTTP JSON 网关（配置 `baseUrl` 与 `apiKeyEnv`，多参考图同步透传 `reference_images_base64`）
   - `provider: "command"`：调用任意本地脚本/ComfyUI 命令模板（支持 `{prompt}` `{image}` `{character_sheet}` `{output}` `{duration}` `{aspect_ratio}` 占位符）
+  - `provider: "wiki3d"`：**本地确定性 Three.js 3D 科普导演引擎**（零 API 费用、零机械穿模幻觉；需先执行 `social-pub wiki3d sync` 同步外置 622 个 MIT 3D 模型至 `~/.social-publisher/wiki3d`）。配置 `topic`（如 `"lockchamber"` / `"jet"` / `"ear"`）、`theme`（`dark_lab` / `swiss_paper` / `midnight` / `transparent`）、`shots[]`（多机位总览/部件特写平滑运镜，支持 `focus` / `weight` / `duration` / `orbitDeg` / `zoom` / `timeStart` / `timeScale` / `transitionSec` / `callout` / `badge`）、`labels`（部件 ID 中文映射）与 `showPhaseBadge` / `phaseLabels`。若省略 `aspectRatio` 或 `durationSec`，管线会自动继承当前发布平台画幅（3:4 / 9:16 / 16:9）与 Edge-TTS 口播精确秒数，实现一稿多发逐帧严丝合缝对齐。
   - `stylePreset`（可选）：内置 10 套 Character DNA 与写实控镜预设（含 8 套动画/火柴人风 + **`realistic_micro_portrait` 写实微生理档** + **`realistic_action_beat` 写实强动词档**），并支持 `characterLock`（跨段逐字角色锁）、`characterSheet`（三视图角色设定卡，自动注入防网格/防拆解约束）、`cameraLock`（机位与 10% 网格坐标锁）、`soundLayer`（显式声音层与 BPM）及 `negativeExtra`。
 - **上游参考取证与定向返工工具**：
   - `social-pub analyze-video <ref.mp4> --emit-spec`：机器精测画幅/帧率/精确秒数、硬切镜点、16k WAV 音轨与估算 BPM/强拍峰值，输出纯 ASCII 干净首帧（避黑屏 + ±0.08s 避眨眼备选帧）、2fps Contact Sheet、10% 百分比刻度网格总览图与草案 `draft.spec.json`；

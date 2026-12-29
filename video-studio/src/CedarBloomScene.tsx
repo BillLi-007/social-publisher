@@ -28,16 +28,15 @@ const resolveMaskSrc = (localSrc?: string, remoteUrl?: string): string | null =>
 };
 
 /**
- * 计算柔和且紧贴节拍的呼吸律动脉冲（平滑半正弦起音 + 柔顺衰减，杜绝生硬抖动）。
+ * 计算紧贴瞬态鼓点的干脆微震脉冲（第 0 帧瞬间弹起、5 帧内干脆回稳，赋予电闸式点亮真实的听觉冲击力）。
  */
-const computeSmoothBeatPulse = (timeSec: number, beatSec: number, amplitude: number): number => {
-  const dt = timeSec - beatSec;
-  if (dt < 0 || dt > 0.42) {
+const computeSmoothBeatPulse = (frame: number, hitFrame: number, amplitude: number): number => {
+  const df = frame - hitFrame;
+  if (df < 0 || df > 7) {
     return 0;
   }
-  const attack = Math.min(1, dt / 0.06);
-  const smoothAttack = attack * attack * (3 - 2 * attack);
-  return amplitude * smoothAttack * Math.exp(-dt * 8.5);
+  const rise = df === 0 ? 0.72 : 1.0;
+  return amplitude * rise * Math.exp(-Math.max(0, df - 1) * 0.58);
 };
 
 /**
@@ -75,16 +74,26 @@ export const CedarBloomScene: React.FC<CedarBloomSceneProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
-  const timeSec = frame / fps;
 
   const mainImgSrc = resolveSlideImageSrc(slide);
   const mask1Src = resolveMaskSrc(slide.accentMask1Src, slide.accentMask1Url);
   const mask2Src = resolveMaskSrc(slide.accentMask2Src, slide.accentMask2Url);
+  const mask3Src = resolveMaskSrc(slide.accentMask3Src, slide.accentMask3Url);
 
-  const beat1Sec = slide.beat1Sec ?? 0.432;
-  const beat2Sec = slide.beat2Sec ?? 0.72;
-  const fullBloomAtSec = slide.fullBloomAtSec ?? 0.865;
-  const bloomDurationSec = Math.max(0.36, slide.bloomDurationSec ?? 0.62);
+  const beat1Sec = slide.beat1Sec ?? 0.43;
+  const fullBloomAtSec = slide.fullBloomAtSec ?? 0.86;
+  const hasDistinctBeat2 =
+    typeof slide.beat2Sec === "number" &&
+    slide.beat2Sec > beat1Sec + 0.06 &&
+    slide.beat2Sec < fullBloomAtSec - 0.06;
+  const beat2Sec = hasDistinctBeat2 ? (slide.beat2Sec as number) : fullBloomAtSec;
+  const hasDistinctBeat3 =
+    hasDistinctBeat2 &&
+    typeof slide.beat3Sec === "number" &&
+    slide.beat3Sec > beat2Sec + 0.06 &&
+    slide.beat3Sec < fullBloomAtSec - 0.06;
+  const beat3Sec = hasDistinctBeat3 ? (slide.beat3Sec as number) : fullBloomAtSec;
+  const litBrightness = Math.max(1.0, Math.min(1.24, slide.litBrightness ?? 1.09));
   const focalX = slide.focalX ?? 50;
   const focalY = slide.focalY ?? 52;
   const bloomColor = slide.bloomColor || accent || "#F59E0B";
@@ -93,144 +102,152 @@ export const CedarBloomScene: React.FC<CedarBloomSceneProps> = ({
   const isOutro = Boolean(slide.isOutro);
   const objectPosition = slide.objectPosition || "50% 50%";
 
-  // 0. 丝滑变速推镜叠化（Speed-Ramp Match Cut）：消除硬切生涩感，让连续 12 幕像一镜到底流动
+  // 0. 刀锋级 1 帧干脆切镜（无模糊重影拖尾，仅 4 帧干脆微推落位，切镜瞬态 100% 咬死鼓点）
   const entryOpacity =
     index === 0
-      ? interpolate(frame, [0, 8], [0, 1], {
-          extrapolateLeft: "clamp",
-          extrapolateRight: "clamp",
-          easing: Easing.out(Easing.cubic),
-        })
-      : interpolate(frame, [0, overlapFrames], [0, 1], {
-          extrapolateLeft: "clamp",
-          extrapolateRight: "clamp",
-          easing: Easing.inOut(Easing.cubic),
-        });
-
-  const entryZoomBoost =
-    index === 0
-      ? 1.0
-      : interpolate(frame, [0, overlapFrames + 4], [1.068, 1.0], {
-          extrapolateLeft: "clamp",
-          extrapolateRight: "clamp",
-          easing: Easing.out(Easing.cubic),
-        });
-
-  const entryBlurPx =
-    index === 0
-      ? 0
-      : interpolate(frame, [0, overlapFrames], [3.2, 0], {
-          extrapolateLeft: "clamp",
-          extrapolateRight: "clamp",
-          easing: Easing.out(Easing.quad),
-        });
-
-  // 离场前 7 帧至叠化尾帧温和加速推进，与下一幕减速入场动势无缝衔接
-  const exitRampStart = Math.max(0, durationFrames - 7);
-  const exitRampEnd = durationFrames + overlapFrames;
-  const exitZoomBoost =
-    index < total - 1
-      ? interpolate(frame, [exitRampStart, exitRampEnd], [1.0, 1.072], {
-          extrapolateLeft: "clamp",
-          extrapolateRight: "clamp",
-          easing: Easing.in(Easing.cubic),
-        })
-      : 1.0;
-
-  const exitBlurPx =
-    index < total - 1
-      ? interpolate(frame, [durationFrames - 4, durationFrames + 4], [0, 2.4], {
-          extrapolateLeft: "clamp",
-          extrapolateRight: "clamp",
-          easing: Easing.in(Easing.quad),
-        })
-      : 0;
-
-  // 尾幕结尾 0.45s 干脆收束（适配紧凑 20 秒节奏，零拖尾）
-  const outroFadeOut =
-    index === total - 1
-      ? interpolate(frame, [Math.max(0, durationFrames - 13), durationFrames], [1, 0], {
-          extrapolateLeft: "clamp",
-          extrapolateRight: "clamp",
-          easing: Easing.inOut(Easing.quad),
-        })
-      : 1.0;
-
-  // 1. 统一像素锁定的连续运镜 + 原曲低频鼓点呼吸微动 + 变速推镜动势（保证黑白/显色/全彩 100% 像素对齐）
-  const baseMotion = computeMotionTransform(slide.motion || "zoom_in", frame, durationFrames + overlapFrames);
-  const bassEnergy = sampleSmoothedEnvelope(slide.audioEnvelope, frame);
-  const pulseScale =
-    1 +
-    bassEnergy * 0.0085 +
-    computeSmoothBeatPulse(timeSec, beat1Sec, 0.009) +
-    computeSmoothBeatPulse(timeSec, fullBloomAtSec, 0.013);
-  const finalScale = entryZoomBoost * exitZoomBoost * pulseScale;
-  const lockedTransform = `${baseMotion} scale(${finalScale.toFixed(4)})`;
-  const motionBlurPx = Math.max(entryBlurPx, exitBlurPx);
-
-  // 2. 第 1 拍语义显色层（平滑立方缓出渐显，严禁生硬跳变与过曝）
-  const mask1Start = Math.round(beat1Sec * fps);
-  const mask1Opacity = interpolate(frame, [mask1Start, mask1Start + 9], [0, 1], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-    easing: Easing.out(Easing.cubic),
-  });
-  const mask1Sweep = interpolate(frame, [mask1Start, mask1Start + 12], [20, 145], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-    easing: Easing.out(Easing.cubic),
-  });
-
-  // 3. 第 2 拍次级语义显色层（无缝承接主体显色过渡到全彩）
-  const mask2Start = Math.round(beat2Sec * fps);
-  const mask2Opacity = interpolate(frame, [mask2Start, mask2Start + 10], [0, 1], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-    easing: Easing.out(Easing.cubic),
-  });
-
-  // 4. 第 3 拍全彩水墨漫染（36% 超宽柔边羽化 + 丝滑 S 型缓动，如水墨融彩毫无硬圆圈感）
-  const bloomStartFrame = Math.round(fullBloomAtSec * fps);
-  const bloomEndFrame = bloomStartFrame + Math.max(10, Math.round(bloomDurationSec * fps));
-  const rawBloomT = interpolate(frame, [bloomStartFrame, bloomEndFrame], [0, 1], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-    easing: Easing.inOut(Easing.cubic),
-  });
-  const bloomRadiusPct = rawBloomT * 176;
-  const featherWidth = 36;
-  const innerStop = Math.max(0, bloomRadiusPct - featherWidth);
-  const fullColorMask =
-    rawBloomT <= 0.001
-      ? "radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 100%)"
-      : rawBloomT >= 0.995
-        ? "none"
-        : `radial-gradient(ellipse at ${focalX}% ${focalY}%, rgba(0,0,0,1) ${innerStop.toFixed(1)}%, rgba(0,0,0,0) ${bloomRadiusPct.toFixed(1)}%)`;
-
-  const waveRingOpacity =
-    rawBloomT > 0.03 && rawBloomT < 0.93 ? Math.sin(rawBloomT * Math.PI) * 0.16 : 0;
-  const waveRingInner = Math.max(0, bloomRadiusPct - 18);
-  const waveRingMid = Math.max(0, bloomRadiusPct - 8);
-
-  // 5. 极简高级双语排版动画（与入场叠化同步丝滑浮现，离场前随叠化自然淡出避免双标题重叠）
-  const titleIn = interpolate(frame, [2, 13], [0, 1], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-    easing: Easing.out(Easing.cubic),
-  });
-  const titleOut =
-    index < total - 1
-      ? interpolate(frame, [durationFrames - 5, durationFrames + 1], [1, 0], {
+      ? interpolate(frame, [0, 2], [0, 1], {
           extrapolateLeft: "clamp",
           extrapolateRight: "clamp",
         })
       : 1;
-  const titleOpacity = titleIn * titleOut;
-  const titleY = interpolate(titleIn, [0, 1], [12, 0]);
-  const lineGlow = interpolate(frame, [mask1Start - 2, mask1Start + 8], [0.35, 1], {
+
+  const entryZoomBoost =
+    index === 0
+      ? 1.0
+      : interpolate(frame, [0, 4], [1.046, 1.0], {
+          extrapolateLeft: "clamp",
+          extrapolateRight: "clamp",
+          easing: Easing.out(Easing.poly(4)),
+        });
+
+  // 尾幕全彩盛放后充分保持明亮定格，仅在最末尾 4 帧（0.13s）干脆收尾
+  const outroFadeOut =
+    index === total - 1
+      ? interpolate(frame, [Math.max(0, durationFrames - 4), durationFrames], [1, 0], {
+          extrapolateLeft: "clamp",
+          extrapolateRight: "clamp",
+          easing: Easing.in(Easing.quad),
+        })
+      : 1.0;
+
+  // 1. 精确帧索引锁死鼓点瞬态（所有视觉开关都在对应鼓点那 1 帧立刻翻开，绝不慢爬滞后！）
+  const mask1Start = Math.max(1, Math.round(beat1Sec * fps));
+  const mask2Start = Math.max(mask1Start + 2, Math.round(beat2Sec * fps));
+  const mask3Start = Math.max(mask2Start + 2, Math.round(beat3Sec * fps));
+  const bloomStartFrame = Math.max(mask1Start + 2, Math.round(fullBloomAtSec * fps));
+
+  // 像素锁定运镜 + 精准踩在每个逐物点亮鼓点上的干脆镜头弹跳
+  const baseMotion = computeMotionTransform(slide.motion || "zoom_in", frame, durationFrames);
+  const bassEnergy = sampleSmoothedEnvelope(slide.audioEnvelope, frame);
+  const pulseScale =
+    1 +
+    bassEnergy * 0.0055 +
+    computeSmoothBeatPulse(frame, mask1Start, 0.017) +
+    (hasDistinctBeat2 ? computeSmoothBeatPulse(frame, mask2Start, 0.016) : 0) +
+    (hasDistinctBeat3 ? computeSmoothBeatPulse(frame, mask3Start, 0.018) : 0) +
+    computeSmoothBeatPulse(frame, bloomStartFrame, 0.030);
+  const finalScale = entryZoomBoost * pulseScale;
+  const lockedTransform = `${baseMotion} scale(${finalScale.toFixed(4)})`;
+
+  // 2. 第 1 物体点亮（电闸式 2 帧瞬亮 + 独立点亮光泽脉冲）
+  const mask1Opacity =
+    frame < mask1Start
+      ? 0
+      : interpolate(frame, [mask1Start, mask1Start + 2], [0.74, 1], {
+          extrapolateLeft: "clamp",
+          extrapolateRight: "clamp",
+          easing: Easing.out(Easing.quad),
+        });
+  const mask1Flash =
+    frame >= mask1Start && frame <= mask1Start + 4
+      ? interpolate(frame, [mask1Start, mask1Start + 4], [0.14, 0], {
+          extrapolateLeft: "clamp",
+          extrapolateRight: "clamp",
+        })
+      : 0;
+
+  // 3. 第 2 物体点亮（2 帧电闸式瞬亮 + 独立点亮光泽脉冲）
+  const mask2Opacity =
+    !hasDistinctBeat2 || frame < mask2Start
+      ? 0
+      : interpolate(frame, [mask2Start, mask2Start + 2], [0.74, 1], {
+          extrapolateLeft: "clamp",
+          extrapolateRight: "clamp",
+          easing: Easing.out(Easing.quad),
+        });
+  const mask2Flash =
+    hasDistinctBeat2 && frame >= mask2Start && frame <= mask2Start + 4
+      ? interpolate(frame, [mask2Start, mask2Start + 4], [0.14, 0], {
+          extrapolateLeft: "clamp",
+          extrapolateRight: "clamp",
+        })
+      : 0;
+
+  // 3b. 第 3 物体点亮（2 帧电闸式瞬亮 + 独立点亮光泽脉冲）
+  const mask3Opacity =
+    !hasDistinctBeat3 || frame < mask3Start
+      ? 0
+      : interpolate(frame, [mask3Start, mask3Start + 2], [0.74, 1], {
+          extrapolateLeft: "clamp",
+          extrapolateRight: "clamp",
+          easing: Easing.out(Easing.quad),
+        });
+  const mask3Flash =
+    hasDistinctBeat3 && frame >= mask3Start && frame <= mask3Start + 4
+      ? interpolate(frame, [mask3Start, mask3Start + 4], [0.14, 0], {
+          extrapolateLeft: "clamp",
+          extrapolateRight: "clamp",
+        })
+      : 0;
+
+  // 4. 全屏全部点亮（电闸开大灯式 2 帧瞬亮：全画幅同步 0 -> 0.72 -> 1.00，绝不从角落慢爬拖后腿！）
+  const rawBloomT =
+    frame < bloomStartFrame
+      ? 0
+      : interpolate(frame, [bloomStartFrame, bloomStartFrame + 2], [0.72, 1], {
+          extrapolateLeft: "clamp",
+          extrapolateRight: "clamp",
+          easing: Easing.out(Easing.quad),
+        });
+  const bloomEndFrame = bloomStartFrame + 3;
+  // 点亮瞬间伴随一记 5 帧自然衰减的「灯火骤亮」光泽脉冲（+0.14 -> 0），让鼓点落点肉眼极度爽脆
+  const bloomFlashLift =
+    frame >= bloomStartFrame && frame <= bloomStartFrame + 5
+      ? interpolate(frame, [bloomStartFrame, bloomStartFrame + 5], [0.14, 0], {
+          extrapolateLeft: "clamp",
+          extrapolateRight: "clamp",
+          easing: Easing.out(Easing.quad),
+        })
+      : 0;
+  const activeFullBrightness = litBrightness + bloomFlashLift;
+  const activeMask1Brightness = Math.min(1.24, litBrightness + 0.05 + mask1Flash);
+  const activeMask2Brightness = Math.min(1.24, litBrightness + 0.05 + mask2Flash);
+  const activeMask3Brightness = Math.min(1.24, litBrightness + 0.05 + mask3Flash);
+
+  // 全屏瞬亮时扩散一圈极轻 5 帧弧光冲击波增强视觉踩拍感
+  const ringT =
+    frame >= bloomStartFrame && frame <= bloomStartFrame + 6
+      ? interpolate(frame, [bloomStartFrame, bloomStartFrame + 6], [0, 1], {
+          extrapolateLeft: "clamp",
+          extrapolateRight: "clamp",
+          easing: Easing.out(Easing.cubic),
+        })
+      : 0;
+  const bloomRadiusPct = ringT * 165;
+  const waveRingOpacity = frame >= bloomStartFrame && frame <= bloomStartFrame + 5 ? (1 - ringT) * 0.28 : 0;
+  const waveRingInner = Math.max(0, bloomRadiusPct - 20);
+  const waveRingMid = Math.max(0, bloomRadiusPct - 8);
+
+  // 5. 极简高级双语排版动画（随 1 帧切镜干脆浮现）
+  const titleIn = interpolate(frame, [0, 5], [0, 1], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
+    easing: Easing.out(Easing.cubic),
   });
+  const titleOut = 1;
+  const titleOpacity = titleIn * titleOut;
+  const titleY = interpolate(titleIn, [0, 1], [8, 0]);
+  const lineGlow = frame >= mask1Start ? 1 : 0.42;
 
   // 6. 城市弧度极细穹顶光弧线
   const arcStrokeProgress = interpolate(frame, [2, Math.max(14, bloomEndFrame)], [0, 1], {
@@ -254,8 +271,6 @@ export const CedarBloomScene: React.FC<CedarBloomSceneProps> = ({
     ? "0 1px 5px rgba(0, 0, 0, 0.98), 0 3px 14px rgba(0, 0, 0, 0.88), 0 0 24px rgba(0, 0, 0, 0.65)"
     : "0 1px 4px rgba(255, 255, 255, 0.98), 0 2px 12px rgba(255, 255, 255, 0.90)";
 
-  const blurFilterPart = motionBlurPx > 0.15 ? ` blur(${motionBlurPx.toFixed(2)}px)` : "";
-
   const imgCommonStyle: React.CSSProperties = {
     position: "absolute",
     inset: 0,
@@ -277,81 +292,84 @@ export const CedarBloomScene: React.FC<CedarBloomSceneProps> = ({
         opacity: entryOpacity * outroFadeOut,
       }}
     >
-      {/* Layer 0：暗部层次更扎实的胶片黑白底图（强化黑白与显色之间的明暗纵深对比） */}
+      {/* Layer 0：通透干净的银盐电影黑白底图（brightness 0.92 明快不发黑，同时保留鲜明的色彩跃升空间） */}
       {mainImgSrc && (
         <Img
           src={mainImgSrc}
           style={{
             ...imgCommonStyle,
-            filter: `grayscale(100%) contrast(1.18) brightness(0.89)${blurFilterPart}`,
+            filter: "grayscale(100%) contrast(1.06) brightness(0.92)",
           }}
         />
       )}
 
-      {/* 电影景深暗角微调（随着全彩漫延柔和回退，保留自然压边层次） */}
+      {/* 极轻黑白暗角（10% 轻压边缘，全彩点亮瞬间彻底归零 opacity=0） */}
       <div
         style={{
           position: "absolute",
           inset: 0,
           background:
-            "radial-gradient(ellipse at 50% 48%, rgba(2, 6, 23, 0.0) 32%, rgba(2, 6, 23, 0.36) 100%)",
-          opacity: 1 - rawBloomT * 0.62,
+            "radial-gradient(ellipse at 50% 48%, rgba(2, 6, 23, 0.0) 45%, rgba(2, 6, 23, 0.12) 100%)",
+          opacity: Math.max(0, 1 - rawBloomT),
           pointerEvents: "none",
         }}
       />
 
-      {/* Layer 1：第 1 拍像素级语义显色层（严格 1.0x 原片真实色彩与曝光） */}
-      {mask1Src && frame >= mask1Start && (
+      {/* Layer 1：第 1 独立物体局部点亮层（2 帧瞬亮 + 独立点亮光泽，在银盐黑白中如宝石跃出） */}
+      {mask1Src && mask1Opacity > 0.01 && (
         <Img
           src={mask1Src}
           style={{
             ...imgCommonStyle,
             opacity: mask1Opacity,
-            filter: motionBlurPx > 0.15 ? `blur(${motionBlurPx.toFixed(2)}px)` : undefined,
-            WebkitMaskImage:
-              mask1Sweep < 140
-                ? `radial-gradient(ellipse at ${focalX}% ${focalY}%, rgba(0,0,0,1) ${Math.max(0, mask1Sweep - 32).toFixed(1)}%, rgba(0,0,0,0) ${mask1Sweep.toFixed(1)}%)`
-                : "none",
-            maskImage:
-              mask1Sweep < 140
-                ? `radial-gradient(ellipse at ${focalX}% ${focalY}%, rgba(0,0,0,1) ${Math.max(0, mask1Sweep - 32).toFixed(1)}%, rgba(0,0,0,0) ${mask1Sweep.toFixed(1)}%)`
-                : "none",
+            filter: `brightness(${activeMask1Brightness.toFixed(3)}) saturate(1.16)`,
           }}
         />
       )}
 
-      {/* Layer 2：第 2 拍次级语义显色层（严格 1.0x 原片色彩） */}
-      {mask2Src && frame >= mask2Start && (
+      {/* Layer 2：第 2 独立物体局部点亮层（2 帧瞬亮 + 独立点亮光泽） */}
+      {mask2Src && mask2Opacity > 0.01 && (
         <Img
           src={mask2Src}
           style={{
             ...imgCommonStyle,
             opacity: mask2Opacity,
-            filter: motionBlurPx > 0.15 ? `blur(${motionBlurPx.toFixed(2)}px)` : undefined,
+            filter: `brightness(${activeMask2Brightness.toFixed(3)}) saturate(1.14)`,
           }}
         />
       )}
 
-      {/* Layer 3：第 3 拍全彩超柔羽化弧光漫染层（严格 1.0x 原片真实色彩与曝光） */}
-      {mainImgSrc && rawBloomT > 0.001 && (
+      {/* Layer 3：第 3 独立物体局部点亮层（2 帧瞬亮 + 独立点亮光泽） */}
+      {mask3Src && mask3Opacity > 0.01 && (
+        <Img
+          src={mask3Src}
+          style={{
+            ...imgCommonStyle,
+            opacity: mask3Opacity,
+            filter: `brightness(${activeMask3Brightness.toFixed(3)}) saturate(1.14)`,
+          }}
+        />
+      )}
+
+      {/* Layer 3：终极鼓点全屏高亮瞬亮层（2 帧全画幅同步开灯，零暗幕遮挡） */}
+      {mainImgSrc && rawBloomT > 0.01 && (
         <Img
           src={mainImgSrc}
           style={{
             ...imgCommonStyle,
-            filter: motionBlurPx > 0.15 ? `blur(${motionBlurPx.toFixed(2)}px)` : undefined,
-            WebkitMaskImage: fullColorMask,
-            maskImage: fullColorMask,
+            opacity: rawBloomT,
+            filter: `brightness(${activeFullBrightness.toFixed(3)}) contrast(1.02) saturate(1.06)`,
           }}
         />
       )}
 
-      {/* 全彩扩散前沿的极轻弧光边沿 */}
+      {/* 全彩扩散前沿的柔和暖金弧光 */}
       {waveRingOpacity > 0.005 && (
         <div
           style={{
             position: "absolute",
             inset: 0,
-            background: `radial-gradient(ellipse at ${focalX}% ${focalY}%, transparent ${waveRingInner.toFixed(1)}%, ${bloomColor}44 ${waveRingMid.toFixed(1)}%, transparent ${bloomRadiusPct.toFixed(1)}%)`,
+            background: `radial-gradient(ellipse at ${focalX}% ${focalY}%, transparent ${waveRingInner.toFixed(1)}%, ${bloomColor}55 ${waveRingMid.toFixed(1)}%, transparent ${bloomRadiusPct.toFixed(1)}%)`,
             mixBlendMode: "screen",
             opacity: waveRingOpacity,
             pointerEvents: "none",
@@ -359,16 +377,16 @@ export const CedarBloomScene: React.FC<CedarBloomSceneProps> = ({
         />
       )}
 
-      {/* 顶部/居中柔性暗场托底保护层（大幅提升亮背景与霞光区的文字阴影对比度，同时保持边缘通透无硬边框） */}
+      {/* 极小范围文字局部柔光托底（仅覆于标题字背后 <4% 面积，彻底取消全幅上下黑幕与中心大黑斑，绝不压暗风景！） */}
       <div
         style={{
           position: "absolute",
           inset: 0,
           background: isOutro
-            ? "radial-gradient(ellipse 46% 32% at 50% 50%, rgba(2,6,23,0.56) 0%, rgba(2,6,23,0.22) 55%, rgba(2,6,23,0.0) 100%), linear-gradient(180deg, rgba(2,6,23,0.34) 0%, rgba(2,6,23,0.0) 26%, rgba(2,6,23,0.0) 74%, rgba(2,6,23,0.42) 100%)"
+            ? "radial-gradient(ellipse 22% 14% at 50% 50%, rgba(2,6,23,0.28) 0%, rgba(2,6,23,0.0) 100%)"
             : isLightText
-              ? "linear-gradient(180deg, rgba(2,6,23,0.68) 0%, rgba(2,6,23,0.36) 18%, rgba(2,6,23,0.06) 36%, rgba(2,6,23,0.0) 52%, rgba(2,6,23,0.08) 78%, rgba(2,6,23,0.44) 100%)"
-              : "linear-gradient(180deg, rgba(248,250,252,0.60) 0%, rgba(248,250,252,0.28) 18%, rgba(248,250,252,0.0) 36%, rgba(2,6,23,0.0) 68%, rgba(2,6,23,0.34) 100%)",
+              ? "radial-gradient(ellipse 28% 10% at 50% 11.5%, rgba(2,6,23,0.34) 0%, rgba(2,6,23,0.0) 100%)"
+              : "radial-gradient(ellipse 28% 10% at 50% 11.5%, rgba(248,250,252,0.34) 0%, rgba(248,250,252,0.0) 100%)",
           pointerEvents: "none",
         }}
       />

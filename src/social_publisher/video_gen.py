@@ -1,9 +1,10 @@
-"""路线 A：可插拔 AI 视频生成适配器与视频流元信息探测模块。
+"""路线 A：可插拔视频生成适配器与视频流元信息探测模块。
 
-支持 3 种可插拔视频生成后端（在 spec.json 的 slide.videoGen 中声明，带本地缓存防重复计费）：
+支持 4 种可插拔视频生成后端（在 spec.json 的 slide.videoGen 中声明，带本地缓存防重复计费/渲染）：
 1. gemini        : 调用 Google Gemini / Veo 视频生成 SDK（google-genai，支持 T2V 与首帧 I2V）
 2. openai_compat : 调用标准 HTTP JSON 兼容网关（返回 video_url / data[0].url / b64_json）
 3. command       : 调用任意本地命令或脚本（如本地 ComfyUI、Wan2.1、自定义 CLI，支持模板变量）
+4. wiki3d        : 调用本地确定性 Three.js 3D 科普导演引擎（622 个 MIT 程序化 3D 模型，零算力费）
 
 若用户已有现成的本地 MP4/MOV/WEBM 素材（可灵 / 即梦 / Sora / Runway / ComfyUI 导出），
 直接配置 slide.video 即可跳过生成步骤，零 API Key 开箱合成。
@@ -121,6 +122,23 @@ def _resolve_output_path(cfg: dict[str, Any], spec_dir: Path, fallback_stem: str
                     "aspectRatio": cfg.get("aspectRatio"),
                     "durationSec": cfg.get("durationSec"),
                     "resolution": cfg.get("resolution"),
+                    "width": cfg.get("width"),
+                    "height": cfg.get("height"),
+                    "fps": cfg.get("fps"),
+                    "topic": cfg.get("topic"),
+                    "focus": cfg.get("focus"),
+                    "shots": cfg.get("shots"),
+                    "labels": cfg.get("labels"),
+                    "theme": cfg.get("theme"),
+                    "orbitDeg": cfg.get("orbitDeg"),
+                    "initialModelTime": cfg.get("initialModelTime"),
+                    "globalZoom": cfg.get("globalZoom"),
+                    "offsetX": cfg.get("offsetX"),
+                    "offsetY": cfg.get("offsetY"),
+                    "showPhaseBadge": cfg.get("showPhaseBadge"),
+                    "phaseLabels": cfg.get("phaseLabels"),
+                    "attributionText": cfg.get("attributionText"),
+                    "allowRestricted": cfg.get("allowRestricted"),
                 },
                 sort_keys=True,
                 ensure_ascii=False,
@@ -498,20 +516,59 @@ def _generate_via_command(
     return out_path
 
 
+def _generate_via_wiki3d(cfg: dict[str, Any], out_path: Path) -> Path:
+    """调用本地 Wiki3D 确定性 Three.js 3D 导演引擎生成高清科普拆解视频片段（零 API 费用）。"""
+    from .wiki3d_engine import render_wiki3d_clip
+
+    topic = str(cfg.get("topic") or "").strip()
+    if not topic:
+        raise ValueError("provider='wiki3d' 必须配置 topic 字段（如 lockchamber / jet / ear）")
+
+    res = render_wiki3d_clip(
+        topic=topic,
+        output_mp4=out_path,
+        duration_sec=float(cfg.get("durationSec") or 6.0),
+        aspect_ratio=str(cfg.get("aspectRatio") or "9:16"),
+        width=int(cfg["width"]) if cfg.get("width") else None,
+        height=int(cfg["height"]) if cfg.get("height") else None,
+        fps=int(cfg.get("fps") or 30),
+        shots=cfg.get("shots") if isinstance(cfg.get("shots"), list) else None,
+        focus=str(cfg.get("focus") or ""),
+        labels=cfg.get("labels") if isinstance(cfg.get("labels"), dict) else None,
+        theme=str(cfg.get("theme") or "dark_lab"),
+        initial_model_time=float(cfg.get("initialModelTime") or 0.0),
+        orbit_deg=float(cfg.get("orbitDeg") if cfg.get("orbitDeg") is not None else 24.0),
+        global_zoom=float(cfg.get("globalZoom") or 1.0),
+        offset_x=float(cfg.get("offsetX") or 0.0),
+        offset_y=float(cfg["offsetY"]) if cfg.get("offsetY") is not None else None,
+        show_phase_badge=bool(cfg.get("showPhaseBadge", False)),
+        phase_labels=cfg.get("phaseLabels") if isinstance(cfg.get("phaseLabels"), list) else None,
+        attribution_text=str(cfg.get("attributionText") or ""),
+        allow_restricted=bool(cfg.get("allowRestricted", False)),
+        wiki3d_dir=cfg.get("wiki3dDir") or None,
+    )
+    return Path(res.output_path)
+
+
 def ensure_generated_clip(cfg: dict[str, Any], spec_dir: Path, fallback_stem: str) -> Path:
     """按 videoGen 配置确保本地 MP4 片段就绪（优先命中本地缓存，未命中时调用对应后端生成）。"""
     provider = str(cfg.get("provider") or "").strip().lower()
-    if provider not in ("gemini", "openai_compat", "command"):
-        raise ValueError(f"不支持的 videoGen.provider '{provider}'，可选：gemini / openai_compat / command")
+    if provider not in ("gemini", "openai_compat", "command", "wiki3d"):
+        raise ValueError(
+            f"不支持的 videoGen.provider '{provider}'，可选：gemini / openai_compat / command / wiki3d"
+        )
 
     prompt = str(cfg.get("prompt") or "").strip()
-    if not prompt and provider != "command":
+    if not prompt and provider not in ("command", "wiki3d"):
         raise ValueError("videoGen.prompt 不能为空")
 
     out_path = _resolve_output_path(cfg, spec_dir, fallback_stem)
     force = bool(cfg.get("force", False))
     if out_path.is_file() and out_path.stat().st_size > 0 and not force:
         return out_path
+
+    if provider == "wiki3d":
+        return _generate_via_wiki3d(cfg, out_path)
 
     ref_image, character_sheet, extra_refs = _resolve_all_ref_images(cfg, spec_dir)
     if provider == "gemini":
